@@ -899,3 +899,180 @@ body {
     padding: 0 12px;
   }
 }
+
+/* === Write Button Pulse === */
+@keyframes writePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 210, 255, 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(0, 210, 255, 0); }
+}
+
+.write-pulse {
+  animation: writePulse 1.5s infinite;
+}
+
+/* === Key Detection Active === */
+.btn-active {
+  background: rgba(0, 210, 255, 0.15) !important;
+  border-color: var(--accent-primary) !important;
+  color: var(--accent-primary) !important;
+}
+
+/* === Settings Page === */
+.setting-group {
+  margin-bottom: 24px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  padding: 20px;
+  animation: fadeIn 0.3s ease;
+}
+
+.setting-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: var(--text-primary);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.setting-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.setting-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.setting-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.setting-toggle {
+  width: 40px;
+  height: 22px;
+  appearance: none;
+  background: var(--bg-hover);
+  border-radius: 100px;
+  position: relative;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.setting-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: var(--text-secondary);
+  border-radius: 50%;
+  transition: all var(--transition-fast);
+}
+
+.setting-toggle:checked {
+  background: var(--accent-primary);
+}
+
+.setting-toggle:checked::after {
+  left: 20px;
+  background: #000;
+}
+
+.setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setting-info > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.setting-info > div > span:first-child {
+  color: var(--text-muted);
+}
+
+.setting-info > div > span:last-child {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* === Key Tooltip/Popover === */
+.key-cap {
+  position: absolute; /* already set above, here for context */
+}
+
+.key-cap .key-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  min-width: 160px;
+  max-width: 240px;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-active);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: fadeIn 0.15s ease;
+  backdrop-filter: blur(16px);
+}
+
+.key-cap:hover .key-tooltip {
+  display: block;
+}
+
+.key-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--border-active);
+}
+
+.key-tooltip-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+}
+
+.key-tooltip-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.key-tooltip-code {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-color);
+}

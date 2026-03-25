@@ -233,3 +233,26 @@ export const CUSTOM_KEYCODE_BASE = 0x7E40;
 export function getCustomKeycodeValue(index: number): number {
   return CUSTOM_KEYCODE_BASE + index;
 }
+
+// 从键盘定义注册自定义 keycode（调用后会生效于 getKeycodeLabel 等函数）
+export function registerCustomKeycodes(
+  customKeycodes: Array<{ name: string; title: string; shortName: string }> | undefined
+): void {
+  if (!customKeycodes) return;
+  customKeycodes.forEach((kc, i) => {
+    const code = CUSTOM_KEYCODE_BASE + i;
+    // 只有不存在时才注册
+    if (!keycodeByCode.has(code)) {
+      const info: KeycodeInfo = {
+        code,
+        name: kc.shortName || kc.name,
+        label: kc.name,
+        shortLabel: kc.shortName,
+        category: 'custom',
+      };
+      ALL_KEYCODES.push(info);
+      keycodeByCode.set(code, info);
+      keycodeByName.set(info.name, info);
+    }
+  });
+}

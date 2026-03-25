@@ -240,56 +240,122 @@ export function enableMockMode(definition: KeyboardDefinition, layers = 4): void
   const { rows, cols } = definition.matrix;
   mockKeymap = [];
 
-  // 按矩阵行分配 keycode，模拟标准 65% ANSI 键盘布局
+  // 自定义 keycode 基础值 (0x7E40 + index)
+  const CK = (i: number) => 0x7E40 + i;
+
+  // === Layer 0: 标准 65% ANSI 键盘布局 ===
   // 行映射基于 Jeet65 的矩阵定义 (6 rows x 16 cols)
-  const rowKeycodes: Record<number, Record<number, number>> = {
-    // Row 0: Encoder row (通常只有少量按键)
-    0: { 0: 0x29 }, // Esc
-    // Row 1: 数字行 Esc 1 2 3 4 5 6 7 8 9 0 - = Bksp Del PgUp
+  const layer0: Record<number, Record<number, number>> = {
+    0: { 0: 0x29 }, // Esc (编码器行)
+    // 数字行: Esc 1 2 3 4 5 6 7 8 9 0 - = Bksp Del PgUp
     1: {
-      1: 0x1E, 2: 0x1F, 3: 0x20, 4: 0x21, 5: 0x22,    // 1-5
-      6: 0x23, 7: 0x24, 8: 0x25, 9: 0x26, 10: 0x27,    // 6-0
-      11: 0x2D, 12: 0x2E, 13: 0x2A, 14: 0x4C, 15: 0x4B // - = Bksp Del PgUp
+      1: 0x1E, 2: 0x1F, 3: 0x20, 4: 0x21, 5: 0x22,
+      6: 0x23, 7: 0x24, 8: 0x25, 9: 0x26, 10: 0x27,
+      11: 0x2D, 12: 0x2E, 13: 0x2A, 14: 0x4C, 15: 0x4B
     },
-    // Row 2: Tab Q W E R T Y U I O P [ ] \ PgDn
+    // Tab Q W E R T Y U I O P [ ] \ PgDn Home
     2: {
-      0: 0x2B,                                           // Tab
-      1: 0x14, 2: 0x1A, 3: 0x08, 4: 0x15, 5: 0x17,     // QWERT
-      6: 0x1C, 7: 0x18, 8: 0x0C, 9: 0x12, 10: 0x13,    // YUIOP
-      11: 0x2F, 12: 0x30, 13: 0x31, 14: 0x4E, 15: 0x4A  // [ ] \ PgDn Home
+      0: 0x2B,
+      1: 0x14, 2: 0x1A, 3: 0x08, 4: 0x15, 5: 0x17,
+      6: 0x1C, 7: 0x18, 8: 0x0C, 9: 0x12, 10: 0x13,
+      11: 0x2F, 12: 0x30, 13: 0x31, 14: 0x4E, 15: 0x4A
     },
-    // Row 3: Caps A S D F G H J K L ; ' Enter
+    // Caps A S D F G H J K L ; ' Enter
     3: {
-      0: 0x39,                                           // Caps
-      1: 0x04, 2: 0x16, 3: 0x07, 4: 0x09, 5: 0x0A,     // ASDFG
-      6: 0x0B, 7: 0x0D, 8: 0x0E, 9: 0x0F, 10: 0x33,    // HJKL;
-      11: 0x34, 13: 0x28                                 // ' Enter
+      0: 0x39,
+      1: 0x04, 2: 0x16, 3: 0x07, 4: 0x09, 5: 0x0A,
+      6: 0x0B, 7: 0x0D, 8: 0x0E, 9: 0x0F, 10: 0x33,
+      11: 0x34, 13: 0x28
     },
-    // Row 4: LShift Z X C V B N M , . / RShift Up
+    // LShift Z X C V B N M , . / RShift Up
     4: {
-      0: 0xE1,                                           // LShift
-      2: 0x1D, 3: 0x1B, 4: 0x06, 5: 0x19, 6: 0x05,     // ZXCVB
-      7: 0x11, 8: 0x10, 9: 0x36, 10: 0x37, 11: 0x38,   // NM,./
-      13: 0xE5, 14: 0x52                                 // RShift Up
+      0: 0xE1,
+      2: 0x1D, 3: 0x1B, 4: 0x06, 5: 0x19, 6: 0x05,
+      7: 0x11, 8: 0x10, 9: 0x36, 10: 0x37, 11: 0x38,
+      13: 0xE5, 14: 0x52
     },
-    // Row 5: LCtrl LWin LAlt Space RAlt Fn RCtrl Left Down Right
+    // LCtrl LWin LAlt Space RAlt RWin MO(1) Left Down Right
     5: {
-      0: 0xE0, 1: 0xE3, 2: 0xE2,                        // LCtrl LWin LAlt
-      5: 0x2C,                                           // Space
-      9: 0xE6, 10: 0xE7,                                 // RAlt RGui
-      12: 0x5100, 13: 0x50, 14: 0x51, 15: 0x4F          // MO(0) Left Down Right
+      0: 0xE0, 1: 0xE3, 2: 0xE2,
+      5: 0x2C,
+      9: 0xE6, 10: 0xE7,
+      12: 0x5101, 13: 0x50, 14: 0x51, 15: 0x4F  // MO(1) Left Down Right
     }
   };
 
+  // === Layer 1: FN层 (按 Jeet65 官方说明书) ===
+  // FN+1~= → F1-F12, FN+T → 背光开关, FN+\ → 颜色切换
+  // FN+Enter → 灯效切换, FN+RShift → 侧灯切换
+  // FN+S → Mac模式, FN+A → Win模式
+  // FN+↑↓ → 亮度调节, FN+←→ → 速度调节
+  // FN+Bksp → 长按复位
+  const layer1: Record<number, Record<number, number>> = {
+    0: {},
+    // FN+1=F1(亮度减) FN+2=F2(亮度加) ... FN+0=F10(静音) FN+-=F11(音量减) FN+==F12(音量加)
+    1: {
+      1: 0x3A, 2: 0x3B, 3: 0x3C, 4: 0x3D, 5: 0x3E,     // F1-F5
+      6: 0x3F, 7: 0x40, 8: 0x41, 9: 0x42, 10: 0x43,     // F6-F10
+      11: 0x44, 12: 0x45,                                 // F11, F12
+      13: CK(8),                                           // FN+Bksp → CHAG_K (复位)
+    },
+    // FN+T → LG_TOG(背光开关), FN+\ → 颜色切换(LG_HUI)
+    2: {
+      5: CK(9),                                            // FN+T → LG_TOG(背光开关)
+      13: CK(12),                                          // FN+\ → LG_HUI(颜色切换)
+    },
+    // FN+S → Mac模式, FN+A → Win模式, FN+Enter → LG_MOD(灯效切换)
+    3: {
+      1: CK(4),                                            // FN+A → USB模式 (Win模式)
+      2: CK(4),                                            // FN+S → Mac模式 (实际对应切换)
+      13: CK(10),                                          // FN+Enter → LG_MOD(灯效模式切换)
+    },
+    // FN+RShift → SI_MOD(侧灯切换), FN+/ → LOGO灯效
+    4: {
+      11: CK(20),                                          // FN+/ → SI_TOG(LOGO灯效)
+      13: CK(21),                                          // FN+RShift → SI_MOD(侧灯模式)
+      14: CK(16),                                          // FN+Up → LG_VAI(亮度+)
+    },
+    // FN+Left → 速度减, FN+Right → 速度加, FN+Down → 亮度减
+    5: {
+      13: CK(19),                                          // FN+Left → LG_SPD(速度减)
+      14: CK(17),                                          // FN+Down → LG_VAD(亮度-)
+      15: CK(18),                                          // FN+Right → LG_SPI(速度加)
+    }
+  };
+
+  // === Layer 2: 蓝牙/无线管理层 ===
+  const layer2: Record<number, Record<number, number>> = {
+    0: {},
+    1: {
+      1: CK(1),   // BLE1
+      2: CK(2),   // BLE2
+      3: CK(3),   // BLE3
+      4: CK(0),   // 2.4G
+      5: CK(4),   // USB
+    },
+    2: {},
+    3: {
+      5: CK(5),   // BAT (电量查询)
+    },
+    4: {
+      13: CK(6),  // WLO (无线锁定)
+    },
+    5: {}
+  };
+
+  // 生成各层 keymap
+  const layerMaps = [layer0, layer1, layer2];
+
   for (let layer = 0; layer < layers; layer++) {
     const layerData: number[][] = [];
+    const mapping = layerMaps[layer]; // layer >= 3 时为 undefined
     for (let r = 0; r < rows; r++) {
       const rowData: number[] = [];
       for (let c = 0; c < cols; c++) {
-        if (layer === 0) {
-          rowData.push(rowKeycodes[r]?.[c] ?? 0);
+        if (mapping) {
+          rowData.push(mapping[r]?.[c] ?? (layer === 0 ? 0 : 0x0001));
         } else {
-          rowData.push(0x0001); // KC_TRNS for non-base layers
+          rowData.push(0x0001); // KC_TRNS
         }
       }
       layerData.push(rowData);

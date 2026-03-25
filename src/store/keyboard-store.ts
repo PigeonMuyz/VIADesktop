@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import type { KeyboardDefinition, ParsedKey, DeviceInfo, PresetMatch } from '../types/keyboard';
 import { parseKLELayout } from '../lib/kle-parser';
-import { getKeycodeLabel, getCustomKeycodeValue } from '../lib/keycode-map';
+import { getKeycodeLabel, registerCustomKeycodes } from '../lib/keycode-map';
 import {
   enableMockMode, isMockMode, getMockKeymap, setMockKeycode,
   requestDevice, disconnectDevice, getLayerCount, getFullKeymap,
@@ -11,7 +11,39 @@ import {
 } from '../lib/hid-device';
 import { loadPresetsFromDirectory, findBestPresetMatch, findSimilarPresets } from '../lib/preset-matcher';
 
-export type AppTab = 'configure' | 'lighting' | 'macros' | 'presets';
+export type AppTab = 'configure' | 'lighting' | 'macros' | 'presets' | 'settings';
+
+// HID keycode → 键盘事件 code 的映射 (用于物理按键检测)
+const KEY_EVENT_TO_MATRIX: Record<string, number> = {
+  'Escape': 0x29,
+  'Digit1': 0x1E, 'Digit2': 0x1F, 'Digit3': 0x20, 'Digit4': 0x21,
+  'Digit5': 0x22, 'Digit6': 0x23, 'Digit7': 0x24, 'Digit8': 0x25,
+  'Digit9': 0x26, 'Digit0': 0x27,
+  'Minus': 0x2D, 'Equal': 0x2E, 'Backspace': 0x2A,
+  'Tab': 0x2B,
+  'KeyQ': 0x14, 'KeyW': 0x1A, 'KeyE': 0x08, 'KeyR': 0x15, 'KeyT': 0x17,
+  'KeyY': 0x1C, 'KeyU': 0x18, 'KeyI': 0x0C, 'KeyO': 0x12, 'KeyP': 0x13,
+  'BracketLeft': 0x2F, 'BracketRight': 0x30, 'Backslash': 0x31,
+  'CapsLock': 0x39,
+  'KeyA': 0x04, 'KeyS': 0x16, 'KeyD': 0x07, 'KeyF': 0x09, 'KeyG': 0x0A,
+  'KeyH': 0x0B, 'KeyJ': 0x0D, 'KeyK': 0x0E, 'KeyL': 0x0F,
+  'Semicolon': 0x33, 'Quote': 0x34, 'Enter': 0x28,
+  'ShiftLeft': 0xE1,
+  'KeyZ': 0x1D, 'KeyX': 0x1B, 'KeyC': 0x06, 'KeyV': 0x19, 'KeyB': 0x05,
+  'KeyN': 0x11, 'KeyM': 0x10, 'Comma': 0x36, 'Period': 0x37, 'Slash': 0x38,
+  'ShiftRight': 0xE5,
+  'ControlLeft': 0xE0, 'MetaLeft': 0xE3, 'AltLeft': 0xE2,
+  'Space': 0x2C,
+  'AltRight': 0xE6, 'MetaRight': 0xE7,
+  'ControlRight': 0xE4,
+  'ArrowUp': 0x52, 'ArrowDown': 0x51, 'ArrowLeft': 0x50, 'ArrowRight': 0x4F,
+  'Delete': 0x4C, 'Home': 0x4A, 'End': 0x4D,
+  'PageUp': 0x4B, 'PageDown': 0x4E,
+  'Insert': 0x49,
+  'Backquote': 0x35,
+  'F1': 0x3A, 'F2': 0x3B, 'F3': 0x3C, 'F4': 0x3D, 'F5': 0x3E, 'F6': 0x3F,
+  'F7': 0x40, 'F8': 0x41, 'F9': 0x42, 'F10': 0x43, 'F11': 0x44, 'F12': 0x45,
+};
 
 interface KeyboardStore {
   // App 状态
@@ -36,6 +68,17 @@ interface KeyboardStore {
   keymap: number[][][];
   selectedKey: ParsedKey | null;
   isDirty: boolean;
+
+  // 写入配置
+  autoWrite: boolean;
+  setAutoWrite: (v: boolean) => void;
+  isWriting: boolean;
+  writeToKeyboard: () => Promise<void>;
+
+  // 物理按键检测
+  keyDetectionEnabled: boolean;
+  setKeyDetection: (v: boolean) => void;
+  handlePhysicalKeyPress: (eventCode: string) => void;
 
   // 预设匹配
   presetMatches: PresetMatch[];
@@ -69,10 +112,15 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   keymap: [],
   selectedKey: null,
   isDirty: false,
+  autoWrite: false,
+  isWriting: false,
+  keyDetectionEnabled: false,
   presetMatches: [],
   similarPresets: [],
 
   setActiveTab: (tab) => set({ activeTab: tab }),
+  setAutoWrite: (v) => set({ autoWrite: v }),
+  setKeyDetection: (v) => set({ keyDetectionEnabled: v }),
   
   showToast: (msg) => {
     set({ toastMessage: msg });
@@ -115,11 +163,9 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
         set({ presetMatches: matches });
 
         if (matches.length > 0 && matches[0].score >= 100) {
-          // 精确匹配，自动加载
           get().loadDefinition(matches[0].definition);
           get().showToast(`已自动匹配键盘: ${matches[0].definition.name}`);
         } else if (matches.length > 0) {
-          // 有相似匹配，提示用户选择
           get().showToast(`找到 ${matches.length} 个可能匹配的预设`);
         }
 
@@ -153,6 +199,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
       selectedKey: null,
       presetMatches: [],
       similarPresets: [],
+      isDirty: false,
     });
   },
 
@@ -160,6 +207,9 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   loadDefinition: (def) => {
     const parsedKeys = parseKLELayout(def.layouts.keymap);
     
+    // 注册自定义 keycode 标签
+    registerCustomKeycodes(def.customKeycodes);
+
     // 查找相似的预设
     const similar = findSimilarPresets(def);
 
@@ -198,7 +248,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
 
   // 分配 keycode 到选中的按键
   assignKeycode: async (keycode) => {
-    const { selectedKey, currentLayer, definition } = get();
+    const { selectedKey, currentLayer, definition, autoWrite } = get();
     if (!selectedKey || !definition) return;
 
     const { row, col } = selectedKey;
@@ -208,12 +258,15 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
       set({ keymap: [...getMockKeymap()], isDirty: true });
     } else {
       try {
-        await hidSetKeycode(currentLayer, row, col, keycode);
+        // 如果开启自动写入，直接写入设备
+        if (autoWrite) {
+          await hidSetKeycode(currentLayer, row, col, keycode);
+        }
         // 更新本地 keymap
         const km = [...get().keymap];
         if (km[currentLayer]?.[row]) {
           km[currentLayer][row][col] = keycode;
-          set({ keymap: km, isDirty: true });
+          set({ keymap: km, isDirty: !autoWrite });
         }
       } catch (err) {
         console.error('设置 keycode 失败:', err);
@@ -222,6 +275,56 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     }
 
     get().showToast(`已设置 ${getKeycodeLabel(keycode)}`);
+  },
+
+  // 写入全部修改到键盘
+  writeToKeyboard: async () => {
+    const { keymap, definition, device } = get();
+    if (!definition || !device) return;
+
+    if (isMockMode()) {
+      set({ isDirty: false });
+      get().showToast('模拟模式：配置已保存到本地');
+      return;
+    }
+
+    set({ isWriting: true });
+    try {
+      // 将所有 keymap 写入设备
+      for (let layer = 0; layer < keymap.length; layer++) {
+        for (let row = 0; row < keymap[layer].length; row++) {
+          for (let col = 0; col < keymap[layer][row].length; col++) {
+            await hidSetKeycode(layer, row, col, keymap[layer][row][col]);
+          }
+        }
+      }
+      set({ isDirty: false });
+      get().showToast('✅ 配置已成功写入键盘');
+    } catch (err) {
+      console.error('写入键盘失败:', err);
+      get().showToast('❌ 写入失败，请检查设备连接');
+    } finally {
+      set({ isWriting: false });
+    }
+  },
+
+  // 物理按键检测：通过键盘事件的 code 找到对应的 parsedKey 并选中
+  handlePhysicalKeyPress: (eventCode) => {
+    const { parsedKeys, keymap, currentLayer, keyDetectionEnabled } = get();
+    if (!keyDetectionEnabled) return;
+
+    const hidKeycode = KEY_EVENT_TO_MATRIX[eventCode];
+    if (hidKeycode === undefined) return;
+
+    // 在当前层的 keymap 中找到匹配这个 keycode 的按键
+    const matched = parsedKeys.find(pk => {
+      const kc = keymap[currentLayer]?.[pk.row]?.[pk.col];
+      return kc === hidKeycode;
+    });
+
+    if (matched) {
+      set({ selectedKey: matched });
+    }
   },
 
   startMockMode: () => {
@@ -242,19 +345,9 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   },
 
   getKeyLabel: (row, col) => {
-    const { keymap, currentLayer, definition } = get();
+    const { keymap, currentLayer } = get();
     if (!keymap[currentLayer]?.[row]) return '';
     const keycode = keymap[currentLayer][row][col];
-    
-    // 检查是否是自定义 keycode
-    if (definition?.customKeycodes) {
-      for (let i = 0; i < definition.customKeycodes.length; i++) {
-        if (keycode === getCustomKeycodeValue(i)) {
-          return definition.customKeycodes[i].shortName;
-        }
-      }
-    }
-
     return getKeycodeLabel(keycode);
   },
 }));
