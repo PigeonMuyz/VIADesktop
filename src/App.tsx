@@ -13,9 +13,36 @@ const TABS: { id: AppTab; label: string; icon: string }[] = [
   { id: 'configure', label: '按键配置', icon: '⌨️' },
   { id: 'lighting', label: '灯效控制', icon: '💡' },
   { id: 'macros', label: '宏定义', icon: '📝' },
-  { id: 'presets', label: '预设管理', icon: '📦' },
   { id: 'settings', label: '设置', icon: '⚙️' },
 ];
+
+// 设置页卡片样式
+const cardStyle: React.CSSProperties = {
+  background: '#141428', borderRadius: 12,
+  border: '1px solid rgba(255,255,255,0.08)',
+  padding: '20px 20px 12px', display: 'flex', flexDirection: 'column',
+};
+const cardTitleStyle: React.CSSProperties = {
+  fontSize: 15, fontWeight: 700, color: '#e8e8f0',
+  marginBottom: 14, paddingBottom: 12, lineHeight: '24px',
+  borderBottom: '1px solid rgba(255,255,255,0.06)',
+};
+const settingRowStyle: React.CSSProperties = {
+  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+  padding: '10px 0', gap: 12,
+};
+const settingLabelStyle: React.CSSProperties = {
+  fontSize: 13, fontWeight: 600, color: '#c0c0d0', lineHeight: '20px',
+};
+const settingDescStyle: React.CSSProperties = {
+  fontSize: 12, color: '#7b7b95', lineHeight: '18px', marginTop: 2,
+};
+const selectStyle: React.CSSProperties = {
+  padding: '5px 8px', background: '#1e1e3a',
+  border: '1px solid rgba(255,255,255,0.1)',
+  color: '#e8e8f0', borderRadius: 6, fontSize: 13,
+  cursor: 'pointer', minWidth: 80,
+};
 
 const UI_SCALE_OPTIONS = [
   { value: 0.8, label: '80%' },
@@ -258,107 +285,90 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'presets' && <PresetMatcher />}
-
         {activeTab === 'settings' && (
-          <div style={{ padding: 24, maxWidth: 640, overflowY: 'auto' }}>
-            <h2 style={{ marginBottom: 20, fontSize: '1.3rem' }}>⚙️ 设置</h2>
-
-            {/* UI 缩放 */}
-            <div className="setting-group">
-              <h3 className="setting-title">界面缩放</h3>
-              <div className="setting-item">
-                <div>
-                  <div className="setting-label">UI 缩放比例</div>
-                  <div className="setting-desc">
-                    调整整体界面大小，适配不同分辨率和 DPI 缩放。
-                    <br />
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      💡 Windows 高 DPI 屏幕建议设为 120%-150%
-                    </span>
-                  </div>
-                </div>
-                <select
-                  value={uiScale}
-                  onChange={(e) => setUiScale(parseFloat(e.target.value))}
-                  style={{
-                    padding: '6px 12px',
-                    background: 'var(--bg-tertiary)',
-                    border: '1px solid var(--border-color)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                    borderRadius: 'var(--radius-sm)',
-                    cursor: 'pointer',
-                    minWidth: 80,
-                  }}
-                >
-                  {UI_SCALE_OPTIONS.map(opt => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
+          <div style={{ padding: '16px 24px', flex: 1, overflowY: 'auto' }}>
+            <div style={{
+              display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 20,
+            }}>
+              {/* 预设管理 */}
+              <div style={cardStyle}>
+                <div style={cardTitleStyle}>📦 预设管理</div>
+                <PresetMatcher />
               </div>
-            </div>
 
-            {/* 写入设置 */}
-            <div className="setting-group">
-              <h3 className="setting-title">写入行为</h3>
-              <label className="setting-item" style={{ cursor: 'pointer' }}>
-                <div>
-                  <div className="setting-label">自动写入键盘</div>
-                  <div className="setting-desc">
-                    修改按键映射时自动发送到键盘，无需手动点击"写入键盘"按钮。
-                    <br />
-                    <span style={{ color: 'var(--warning)' }}>
-                      ⚠️ 不建议在实验阶段开启，可能导致误操作
-                    </span>
+              {/* 界面缩放 */}
+              <div style={cardStyle}>
+                <div style={cardTitleStyle}>🖥️ 界面缩放</div>
+                <div style={settingRowStyle}>
+                  <div>
+                    <div style={settingLabelStyle}>UI 缩放比例</div>
+                    <div style={settingDescStyle}>
+                      调整整体界面大小，适配不同分辨率和 DPI。
+                      <br />Windows 高 DPI 建议 120%-150%
+                    </div>
                   </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={autoWrite}
-                  onChange={(e) => setAutoWrite(e.target.checked)}
-                  className="setting-toggle"
-                />
-              </label>
-            </div>
-
-            {/* 按键检测 */}
-            <div className="setting-group">
-              <h3 className="setting-title">按键检测</h3>
-              <label className="setting-item" style={{ cursor: 'pointer' }}>
-                <div>
-                  <div className="setting-label">物理按键选中</div>
-                  <div className="setting-desc">
-                    在按键配置页面，直接在键盘上按下对应按键即可自动选中该键。
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={keyDetectionEnabled}
-                  onChange={(e) => setKeyDetection(e.target.checked)}
-                  className="setting-toggle"
-                />
-              </label>
-            </div>
-
-            {/* 设备信息与数据导出 */}
-            {device && definition && (
-              <div className="setting-group">
-                <h3 className="setting-title">设备信息</h3>
-                <div className="setting-info">
-                  <div><span>名称</span><span>{definition.name}</span></div>
-                  <div><span>VID / PID</span><span>{definition.vendorId} / {definition.productId}</span></div>
-                  <div><span>矩阵</span><span>{definition.matrix.rows} × {definition.matrix.cols}</span></div>
-                  <div><span>层数</span><span>{layers}</span></div>
-                  {definition.customKeycodes && (
-                    <div><span>自定义键</span><span>{definition.customKeycodes.length} 个</span></div>
-                  )}
-                </div>
-                <div style={{ marginTop: 16, borderTop: '1px solid var(--border-color)', paddingTop: 16 }}>
-                  <ExportDeviceDataButton definition={definition} />
+                  <select value={uiScale} onChange={(e) => setUiScale(parseFloat(e.target.value))}
+                    style={selectStyle}>
+                    {UI_SCALE_OPTIONS.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
-            )}
+
+              {/* 写入行为 */}
+              <div style={cardStyle}>
+                <div style={cardTitleStyle}>⌨️ 写入行为</div>
+                <label style={{ ...settingRowStyle, cursor: 'pointer' }}>
+                  <div>
+                    <div style={settingLabelStyle}>自动写入键盘</div>
+                    <div style={settingDescStyle}>
+                      修改按键映射时自动发送到键盘。
+                      <span style={{ color: '#ffa502' }}>⚠️ 实验阶段不建议开启</span>
+                    </div>
+                  </div>
+                  <input type="checkbox" checked={autoWrite}
+                    onChange={(e) => setAutoWrite(e.target.checked)}
+                    className="setting-toggle" />
+                </label>
+                <label style={{ ...settingRowStyle, cursor: 'pointer', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div>
+                    <div style={settingLabelStyle}>物理按键检测</div>
+                    <div style={settingDescStyle}>在按键配置页面按键自动选中对应按键。</div>
+                  </div>
+                  <input type="checkbox" checked={keyDetectionEnabled}
+                    onChange={(e) => setKeyDetection(e.target.checked)}
+                    className="setting-toggle" />
+                </label>
+              </div>
+
+              {/* 设备信息 */}
+              {device && definition && (
+                <div style={cardStyle}>
+                  <div style={cardTitleStyle}>📋 设备信息</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {[
+                      ['名称', definition.name],
+                      ['VID / PID', `${definition.vendorId} / ${definition.productId}`],
+                      ['矩阵', `${definition.matrix.rows} × ${definition.matrix.cols}`],
+                      ['层数', String(layers)],
+                      ...(definition.customKeycodes ? [['自定义键', `${definition.customKeycodes.length} 个`]] : []),
+                    ].map(([k, v]) => (
+                      <div key={k as string} style={{
+                        display: 'flex', justifyContent: 'space-between',
+                        fontSize: 13, padding: '4px 0',
+                      }}>
+                        <span style={{ color: '#8888aa' }}>{k}</span>
+                        <span style={{ color: '#e8e8f0', fontFamily: 'monospace' }}>{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                    <ExportDeviceDataButton definition={definition} />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </main>

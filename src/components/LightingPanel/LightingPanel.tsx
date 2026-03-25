@@ -355,6 +355,84 @@ export default function LightingPanel() {
     input.click();
   }, [definition, values, writeValue, showToast]);
 
+  // ---- 主题管理 (localStorage) ----
+  const THEMES_KEY = 'via-lighting-themes';
+  const getThemes = (): Record<string, { name: string; values: LightingValues; createdAt: string }> => {
+    try { return JSON.parse(localStorage.getItem(THEMES_KEY) || '{}'); } catch { return {}; }
+  };
+  const [themes, setThemesState] = useState(getThemes);
+  const setThemes = (t: typeof themes) => { setThemesState(t); localStorage.setItem(THEMES_KEY, JSON.stringify(t)); };
+
+  const handleSaveTheme = () => {
+    const name = prompt('请输入主题名称：');
+    if (!name?.trim()) return;
+    const id = Date.now().toString();
+    setThemes({ ...themes, [id]: { name: name.trim(), values: { ...values }, createdAt: new Date().toISOString() } });
+    showToast(`主题「${name.trim()}」已保存`);
+  };
+
+  const handleLoadTheme = (id: string) => {
+    const theme = themes[id];
+    if (!theme) return;
+    setValues(theme.values);
+    // 写入到键盘 RAM
+    for (const menu of definition?.menus || []) {
+      for (const section of menu.content) {
+        for (const control of section.content) {
+          const [, channel, cid] = control.content;
+          const key = `${channel}_${cid}`;
+          if (control.type === 'color') {
+            const h = theme.values[key + '_h'] ?? 0;
+            const s = theme.values[key + '_s'] ?? 0;
+            writeValue(channel, cid, h, s);
+          } else {
+            const v = theme.values[key] ?? 0;
+            writeValue(channel, cid, v);
+          }
+        }
+      }
+    }
+    showToast(`已应用主题「${theme.name}」（预览中，需保存到键盘写入 EEPROM）`);
+  };
+
+  const handleDeleteTheme = (id: string) => {
+    const t = { ...themes };
+    const name = t[id]?.name;
+    delete t[id];
+    setThemes(t);
+    showToast(`主题「${name}」已删除`);
+  };
+
+  const handleExportThemes = () => {
+    const json = JSON.stringify(themes, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lighting-themes-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('主题库已导出');
+  };
+
+  const handleImportThemes = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const imported = JSON.parse(text);
+        const merged = { ...themes, ...imported };
+        setThemes(merged);
+        showToast(`已导入 ${Object.keys(imported).length} 个主题`);
+      } catch { showToast('导入失败：文件格式错误'); }
+    };
+    input.click();
+  };
+
   if (!definition?.menus?.length) {
     return (
       <div style={{ padding: 40, color: '#6a6a80', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12 }}>
@@ -373,6 +451,8 @@ export default function LightingPanel() {
     );
   }
 
+  const themeList = Object.entries(themes);
+
   return (
     <div style={S.panel}>
       {/* Header */}
@@ -387,6 +467,38 @@ export default function LightingPanel() {
             {saving ? '⏳ 保存中...' : '💾 保存到键盘'}
           </button>
         </div>
+      </div>
+
+      {/* 主题栏 */}
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 8,
+        padding: '10px 14px', background: '#111122', borderRadius: 8,
+        marginBottom: 12, flexWrap: 'wrap',
+      }}>
+        <span style={{ fontSize: 13, color: '#8888aa', fontWeight: 600, marginRight: 4 }}>🎨 主题</span>
+        {themeList.map(([id, t]) => (
+          <div key={id} style={{ display: 'flex', gap: 2 }}>
+            <button onClick={() => handleLoadTheme(id)} style={{
+              padding: '4px 10px', borderRadius: '6px 0 0 6px', border: 'none',
+              background: '#1e1e3a', color: '#c0c0d0', fontSize: 12,
+              cursor: 'pointer', transition: 'all 0.15s',
+            }} title={`创建于 ${t.createdAt?.slice(0, 10) || '未知'}`}>
+              {t.name}
+            </button>
+            <button onClick={() => handleDeleteTheme(id)} style={{
+              padding: '4px 6px', borderRadius: '0 6px 6px 0', border: 'none',
+              background: '#2a1a2a', color: '#ff6b6b', fontSize: 11,
+              cursor: 'pointer',
+            }} title="删除主题">✕</button>
+          </div>
+        ))}
+        <button onClick={handleSaveTheme} style={{
+          ...S.btn, background: '#1a2a1a', color: '#6bff6b', borderColor: 'rgba(107,255,107,0.2)',
+        }}>+ 保存当前</button>
+        {themeList.length > 0 && (
+          <button onClick={handleExportThemes} style={S.btn} title="导出所有主题">📦 导出主题库</button>
+        )}
+        <button onClick={handleImportThemes} style={S.btn} title="导入主题库">📂 导入主题库</button>
       </div>
 
       {/* 说明 */}
