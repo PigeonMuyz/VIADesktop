@@ -302,12 +302,12 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     const { row, col } = selectedKey;
 
     // 检测层切换 keycode，提取目标层
-    // MO(x) = 0x5100+x, TG(x) = 0x5300+x, TO(x) = 0x5200+x, TT(x) = 0x5B00+x
+    // MO(x)=0x5220+x, TO(x)=0x5200+x, TG(x)=0x5260+x, TT(x)=0x52C0+x, DF(x)=0x5240+x, OSL(x)=0x5280+x
     let targetLayer = -1;
-    if ((keycode & 0xFF00) === 0x5100) targetLayer = keycode & 0xFF; // MO
-    else if ((keycode & 0xFF00) === 0x5200) targetLayer = keycode & 0xFF; // TO
-    else if ((keycode & 0xFF00) === 0x5300) targetLayer = keycode & 0xFF; // TG
-    else if ((keycode & 0xFF00) === 0x5B00) targetLayer = keycode & 0xFF; // TT
+    if (keycode >= 0x5220 && keycode <= 0x522F) targetLayer = keycode - 0x5220; // MO
+    else if (keycode >= 0x5200 && keycode <= 0x520F) targetLayer = keycode - 0x5200; // TO
+    else if (keycode >= 0x5260 && keycode <= 0x526F) targetLayer = keycode - 0x5260; // TG
+    else if (keycode >= 0x52C0 && keycode <= 0x52CF) targetLayer = keycode - 0x52C0; // TT
 
     if (isMockMode()) {
       setMockKeycode(currentLayer, row, col, keycode);
