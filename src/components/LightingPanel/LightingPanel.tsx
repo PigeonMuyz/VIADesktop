@@ -79,13 +79,12 @@ export default function LightingPanel() {
             } else {
               const response = await getCustomValue(channel, id);
               if (control.type === 'color') {
+                // 颜色: 2 字节 [H, S]
                 vals[key + '_h'] = response[0] ?? 0;
                 vals[key + '_s'] = response[1] ?? 0;
               } else {
+                // range / dropdown: 只取第一字节
                 vals[key] = response[0] ?? 0;
-                if (response.length > 1) {
-                  vals[key] = (response[0] << 8) | response[1];
-                }
               }
             }
           } catch (err) {

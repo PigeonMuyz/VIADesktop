@@ -231,10 +231,8 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
       selectedKey: null,
     });
 
-    // 只有在 mock 模式下或没有真实设备连接时，才使用 mock 数据
-    const device = get().device;
-    const isRealDevice = device && !device.productName.includes('(模拟)');
-    if (!isRealDevice && (isMockMode() || get().keymap.length === 0)) {
+    // 初始化 mock keymap 作为占位数据（真实设备连接后会被覆盖）
+    if (get().keymap.length === 0) {
       enableMockMode(def, get().layers);
       set({ keymap: getMockKeymap() });
     }
