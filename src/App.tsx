@@ -1,13 +1,13 @@
 // VIA Desktop - 主应用组件
 
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { useKeyboardStore, type AppTab } from './store/keyboard-store';
 import KeyboardLayout from './components/KeyboardLayout/KeyboardLayout';
 import KeyPicker from './components/KeyPicker/KeyPicker';
 import DevicePanel from './components/DevicePanel/DevicePanel';
 import LightingPanel from './components/LightingPanel/LightingPanel';
 import PresetMatcher from './components/PresetMatcher/PresetMatcher';
-import { isWebHIDSupported } from './lib/hid-device';
+import { isWebHIDSupported, exportDeviceData, isMockMode } from './lib/hid-device';
 
 const TABS: { id: AppTab; label: string; icon: string }[] = [
   { id: 'configure', label: '按键配置', icon: '⌨️' },
@@ -26,6 +26,55 @@ const UI_SCALE_OPTIONS = [
   { value: 1.3, label: '130%' },
   { value: 1.5, label: '150%' },
 ];
+
+// --- 设备数据导出按钮 ---
+function ExportDeviceDataButton({ definition }: { definition: import('./types/keyboard').KeyboardDefinition }) {
+  const [exporting, setExporting] = useState(false);
+  const [progress, setProgress] = useState('');
+  const showToast = useKeyboardStore(s => s.showToast);
+
+  const handleExport = async () => {
+    if (isMockMode()) {
+      showToast('模拟模式下无法导出真实设备数据，请连接实体键盘');
+      return;
+    }
+    setExporting(true);
+    setProgress('正在读取...');
+    try {
+      await exportDeviceData(definition, setProgress);
+      showToast('设备数据已下载');
+    } catch (err) {
+      showToast('导出失败: ' + (err as Error).message);
+    }
+    setExporting(false);
+    setProgress('');
+  };
+
+  return (
+    <div>
+      <div className="setting-label">📦 导出设备原始数据</div>
+      <div className="setting-desc" style={{ marginBottom: 8 }}>
+        读取键盘固件中的全部 keymap、灯效配置等 HID 数据，保存为 JSON 文件用于分析调试。
+      </div>
+      <button
+        className="btn btn-sm"
+        onClick={handleExport}
+        disabled={exporting}
+        style={{ marginBottom: progress ? 8 : 0 }}
+      >
+        {exporting ? '⏳ 正在读取...' : '📥 导出设备数据'}
+      </button>
+      {progress && (
+        <div style={{
+          fontSize: '0.8rem', color: 'var(--accent-primary)',
+          fontFamily: 'var(--font-mono)', padding: '4px 0',
+        }}>
+          {progress}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function App() {
   const activeTab = useKeyboardStore(s => s.activeTab);
@@ -292,7 +341,7 @@ export default function App() {
               </label>
             </div>
 
-            {/* 设备信息 */}
+            {/* 设备信息与数据导出 */}
             {device && definition && (
               <div className="setting-group">
                 <h3 className="setting-title">设备信息</h3>
@@ -304,6 +353,9 @@ export default function App() {
                   {definition.customKeycodes && (
                     <div><span>自定义键</span><span>{definition.customKeycodes.length} 个</span></div>
                   )}
+                </div>
+                <div style={{ marginTop: 16, borderTop: '1px solid var(--border-color)', paddingTop: 16 }}>
+                  <ExportDeviceDataButton definition={definition} />
                 </div>
               </div>
             )}

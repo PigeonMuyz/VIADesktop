@@ -10,12 +10,10 @@ import {
   isMockMode,
 } from '../../lib/hid-device';
 
-// 将 2 字节 HID 值解析为 HSV 颜色 (H: 0-255, S: 0-255)
+// 将 2 字节 HID 值解析为 HSV 颜色
 function hidToHex(h: number, s: number): string {
-  // QMK 使用 HSV: H=0-255 映射到色相 0-360, S=0-255 
   const hue = (h / 255) * 360;
   const sat = s / 255;
-  // 简化转换 HSV → Hex (V=1)
   const c = sat;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
   let r = 0, g = 0, b = 0;
@@ -29,7 +27,6 @@ function hidToHex(h: number, s: number): string {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-// Hex 颜色转 HID HSV (H, S)
 function hexToHid(hex: string): [number, number] {
   const r = parseInt(hex.slice(1, 3), 16) / 255;
   const g = parseInt(hex.slice(3, 5), 16) / 255;
@@ -47,7 +44,6 @@ function hexToHid(hex: string): [number, number] {
   return [Math.round((h / 360) * 255), Math.round(s * 255)];
 }
 
-// 存储已加载的值
 type LightingValues = Record<string, number>;
 
 export default function LightingPanel() {
@@ -59,7 +55,6 @@ export default function LightingPanel() {
   const [saving, setSaving] = useState(false);
   const debounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
-  // 从设备读取所有灯效值
   const loadValues = useCallback(async () => {
     if (!definition?.menus?.length || !device) return;
     setLoading(true);
@@ -72,12 +67,11 @@ export default function LightingPanel() {
           const key = `${channel}_${id}`;
           try {
             if (isMockMode()) {
-              // Mock 模式给默认值
               if (control.type === 'range') {
                 const [min, max] = (control.options as number[]) || [0, 255];
                 vals[key] = Math.round((min + max) / 2);
               } else if (control.type === 'dropdown') {
-                vals[key] = 1; // 默认第1个效果
+                vals[key] = 1;
               } else if (control.type === 'color') {
                 vals[key + '_h'] = 128;
                 vals[key + '_s'] = 200;
@@ -88,9 +82,8 @@ export default function LightingPanel() {
                 vals[key + '_h'] = response[0] ?? 0;
                 vals[key + '_s'] = response[1] ?? 0;
               } else {
-                // 单字节或双字节值
                 vals[key] = response[0] ?? 0;
-                if (response.length > 1 && control.type !== 'color') {
+                if (response.length > 1) {
                   vals[key] = (response[0] << 8) | response[1];
                 }
               }
@@ -107,54 +100,37 @@ export default function LightingPanel() {
     setLoading(false);
   }, [definition, device]);
 
-  useEffect(() => {
-    loadValues();
-  }, [loadValues]);
+  useEffect(() => { loadValues(); }, [loadValues]);
 
-  // 写入值到设备（带防抖）
   const writeValue = useCallback(async (channel: number, id: number, ...data: number[]) => {
     const key = `${channel}_${id}`;
-    // 防抖：同一控件 300ms 内只发送最后一次
-    if (debounceRef.current[key]) {
-      clearTimeout(debounceRef.current[key]);
-    }
+    if (debounceRef.current[key]) clearTimeout(debounceRef.current[key]);
     debounceRef.current[key] = setTimeout(async () => {
       try {
-        if (!isMockMode()) {
-          await setCustomValue(channel, id, ...data);
-        }
+        if (!isMockMode()) await setCustomValue(channel, id, ...data);
       } catch (err) {
         console.warn('写入灯效值失败:', err);
       }
     }, 100);
   }, []);
 
-  // 保存到 EEPROM
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
-      if (!isMockMode()) {
-        await saveCustomValue();
-      }
+      if (!isMockMode()) await saveCustomValue();
       showToast('灯效设置已保存到键盘');
-    } catch (err) {
-      showToast('保存失败');
-    }
+    } catch { showToast('保存失败'); }
     setSaving(false);
   }, [showToast]);
 
-  // 更新本地值
   const updateValue = useCallback((key: string, value: number) => {
     setValues(prev => ({ ...prev, [key]: value }));
   }, []);
 
-  // 评估 showIf 条件
   const evaluateShowIf = useCallback((showIf: string | undefined): boolean => {
     if (!showIf) return true;
     try {
-      // 替换形如 {id_xxx} 的引用为实际值
       const expr = showIf.replace(/\{(\w+)\}/g, (_, id) => {
-        // 从所有 menu 中查找对应控件的值
         for (const menu of definition?.menus || []) {
           for (const section of menu.content) {
             for (const control of section.content) {
@@ -167,16 +143,13 @@ export default function LightingPanel() {
         }
         return '0';
       });
-      // eslint-disable-next-line no-eval
       return Boolean(new Function('return ' + expr)());
-    } catch {
-      return true;
-    }
+    } catch { return true; }
   }, [definition, values]);
 
   if (!definition?.menus?.length) {
     return (
-      <div style={{ padding: 24, color: 'var(--text-muted)', textAlign: 'center' }}>
+      <div style={{ padding: 24, color: 'var(--text-muted)', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12 }}>
         <span style={{ fontSize: 48 }}>💡</span>
         <p>当前键盘定义未包含灯效菜单配置。</p>
       </div>
@@ -185,7 +158,7 @@ export default function LightingPanel() {
 
   if (loading) {
     return (
-      <div style={{ padding: 24, color: 'var(--text-muted)', textAlign: 'center' }}>
+      <div style={{ padding: 24, color: 'var(--text-muted)', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
         <div className="loading-spinner" />
         <p>正在读取设备灯效设置...</p>
       </div>
@@ -193,50 +166,52 @@ export default function LightingPanel() {
   }
 
   return (
-    <div className="lighting-panel" style={{ padding: 16, overflowY: 'auto', flex: 1 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h2 style={{ fontSize: '1.2rem', margin: 0 }}>💡 灯效控制</h2>
+    <div className="lighting-panel">
+      {/* Header */}
+      <div className="lighting-header">
+        <h2>💡 灯效控制</h2>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-sm" onClick={loadValues} title="重新从设备读取">
-            🔄 重新读取
-          </button>
-          <button
-            className="btn btn-sm btn-primary"
-            onClick={handleSave}
-            disabled={saving}
-          >
+          <button className="btn btn-sm" onClick={loadValues}>🔄 重新读取</button>
+          <button className="btn btn-sm btn-primary" onClick={handleSave} disabled={saving}>
             {saving ? '⏳ 保存中...' : '💾 保存到键盘'}
           </button>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gap: 16 }}>
-        {definition.menus.map((menu, mi) => (
-          <div key={mi}>
-            {menu.content.map((section, si) => (
-              <LightingSectionView
-                key={si}
-                section={section}
-                values={values}
-                updateValue={updateValue}
-                writeValue={writeValue}
-                evaluateShowIf={evaluateShowIf}
-              />
-            ))}
-          </div>
-        ))}
+      {/* Cards Grid */}
+      <div className="lighting-grid">
+        {definition.menus.map((menu, mi) =>
+          menu.content.map((section, si) => (
+            <LightingCard
+              key={`${mi}-${si}`}
+              section={section}
+              values={values}
+              updateValue={updateValue}
+              writeValue={writeValue}
+              evaluateShowIf={evaluateShowIf}
+            />
+          ))
+        )}
       </div>
     </div>
   );
 }
 
-// --- 灯效分区 ---
-function LightingSectionView({
-  section,
-  values,
-  updateValue,
-  writeValue,
-  evaluateShowIf,
+// --- 灯效卡片 ---
+const SECTION_ICONS: Record<string, string> = {
+  'logo': '🏷️',
+  'rgb matrix': '🌈',
+  'encoder': '🎛️',
+};
+
+const SECTION_LABELS: Record<string, string> = {
+  'logo': 'Logo 灯',
+  'rgb matrix': 'RGB 矩阵灯',
+  'encoder': '编码器灯 / 旋钮灯',
+};
+
+function LightingCard({
+  section, values, updateValue, writeValue, evaluateShowIf,
 }: {
   section: MenuSection;
   values: LightingValues;
@@ -244,42 +219,41 @@ function LightingSectionView({
   writeValue: (channel: number, id: number, ...data: number[]) => void;
   evaluateShowIf: (cond?: string) => boolean;
 }) {
-  // 友好名称映射
-  const sectionLabels: Record<string, string> = {
-    'logo': '🏷️ Logo 灯',
-    'rgb matrix': '🌈 RGB 矩阵灯',
-    'encoder': '🎛️ 编码器灯',
-  };
+  const icon = SECTION_ICONS[section.label] || '💡';
+  const label = SECTION_LABELS[section.label] || section.label;
+  const visibleControls = section.content.filter(c => evaluateShowIf(c.showIf));
 
   return (
-    <div className="setting-group" style={{ marginBottom: 12 }}>
-      <h3 className="setting-title" style={{ fontSize: '1rem' }}>
-        {sectionLabels[section.label] || `💡 ${section.label}`}
-      </h3>
-      <div style={{ display: 'grid', gap: 8 }}>
-        {section.content.map((control, ci) => {
-          if (!evaluateShowIf(control.showIf)) return null;
-          return (
-            <LightingControlView
-              key={ci}
-              control={control}
-              values={values}
-              updateValue={updateValue}
-              writeValue={writeValue}
-            />
-          );
-        })}
-      </div>
+    <div className="lighting-card">
+      <div className="lighting-card-title">{icon} {label}</div>
+      {visibleControls.map((control, ci) => (
+        <LightingControlView
+          key={ci}
+          control={control}
+          values={values}
+          updateValue={updateValue}
+          writeValue={writeValue}
+        />
+      ))}
+      {visibleControls.length === 0 && (
+        <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', padding: '8px 0' }}>
+          灯效已关闭，无可调节项
+        </div>
+      )}
     </div>
   );
 }
 
 // --- 灯效控件 ---
+const LABEL_MAP: Record<string, string> = {
+  'Brightness': '亮度',
+  'Effect': '灯效模式',
+  'Effect Speed': '灯效速度',
+  'Color': '颜色',
+};
+
 function LightingControlView({
-  control,
-  values,
-  updateValue,
-  writeValue,
+  control, values, updateValue, writeValue,
 }: {
   control: MenuControl;
   values: LightingValues;
@@ -289,15 +263,7 @@ function LightingControlView({
   const [, channel, id] = control.content;
   const key = `${channel}_${id}`;
   const value = values[key] ?? 0;
-
-  // 友好标签映射
-  const labelMap: Record<string, string> = {
-    'Brightness': '亮度',
-    'Effect': '灯效模式',
-    'Effect Speed': '灯效速度',
-    'Color': '颜色',
-  };
-  const displayLabel = labelMap[control.label] || control.label;
+  const displayLabel = LABEL_MAP[control.label] || control.label;
 
   const handleChange = (newValue: number) => {
     updateValue(key, newValue);
@@ -308,25 +274,16 @@ function LightingControlView({
     case 'range': {
       const [min, max] = (control.options as number[]) || [0, 255];
       return (
-        <div className="setting-item" style={{ padding: '10px 16px' }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="setting-label">{displayLabel}</div>
-            <input
-              type="range"
-              min={min}
-              max={max}
-              value={value}
-              onChange={(e) => handleChange(parseInt(e.target.value))}
-              style={{ width: '100%', accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
-            />
-          </div>
-          <span style={{
-            minWidth: 40, textAlign: 'right',
-            fontFamily: 'var(--font-mono)', fontSize: '0.85rem',
-            color: 'var(--text-secondary)',
-          }}>
-            {value}
-          </span>
+        <div className="lighting-control">
+          <span className="lighting-control-label">{displayLabel}</span>
+          <input
+            type="range"
+            min={min}
+            max={max}
+            value={value}
+            onChange={(e) => handleChange(parseInt(e.target.value))}
+          />
+          <span className="lighting-value">{value}</span>
         </div>
       );
     }
@@ -334,22 +291,9 @@ function LightingControlView({
     case 'dropdown': {
       const options = (control.options as [string, number][]) || [];
       return (
-        <div className="setting-item" style={{ padding: '10px 16px' }}>
-          <div className="setting-label">{displayLabel}</div>
-          <select
-            value={value}
-            onChange={(e) => handleChange(parseInt(e.target.value))}
-            style={{
-              padding: '6px 12px',
-              background: 'var(--bg-tertiary)',
-              border: '1px solid var(--border-color)',
-              color: 'var(--text-primary)',
-              fontSize: '0.85rem',
-              borderRadius: 'var(--radius-sm)',
-              cursor: 'pointer',
-              minWidth: 140,
-            }}
-          >
+        <div className="lighting-control">
+          <span className="lighting-control-label">{displayLabel}</span>
+          <select value={value} onChange={(e) => handleChange(parseInt(e.target.value))}>
             {options.map(([label, val]) => (
               <option key={val} value={val}>{label}</option>
             ))}
@@ -362,10 +306,9 @@ function LightingControlView({
       const h = values[key + '_h'] ?? 0;
       const s = values[key + '_s'] ?? 255;
       const hexColor = hidToHex(h, s);
-
       return (
-        <div className="setting-item" style={{ padding: '10px 16px' }}>
-          <div className="setting-label">{displayLabel}</div>
+        <div className="lighting-control">
+          <span className="lighting-control-label">{displayLabel}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <input
               type="color"
@@ -376,20 +319,8 @@ function LightingControlView({
                 updateValue(key + '_s', newS);
                 writeValue(channel, id, newH, newS);
               }}
-              style={{
-                width: 44, height: 32,
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-sm)',
-                cursor: 'pointer', padding: 2,
-                background: 'transparent',
-              }}
             />
-            <span style={{
-              fontFamily: 'var(--font-mono)', fontSize: '0.75rem',
-              color: 'var(--text-muted)',
-            }}>
-              H:{h} S:{s}
-            </span>
+            <span className="lighting-value">H:{h} S:{s}</span>
           </div>
         </div>
       );

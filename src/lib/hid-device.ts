@@ -377,3 +377,166 @@ export function setMockKeycode(layer: number, row: number, col: number, keycode:
     mockKeymap[layer][row][col] = keycode;
   }
 }
+
+// --- 设备数据全量导出 ---
+
+export interface DeviceDump {
+  timestamp: string;
+  protocolVersion: number;
+  firmwareVersion: number;
+  firmwareVersionHex: string;
+  layerCount: number;
+  matrixRows: number;
+  matrixCols: number;
+  keymap: {
+    layer: number;
+    keys: { row: number; col: number; keycode: number; keycodeHex: string }[];
+  }[];
+  customValues: {
+    name: string;
+    channel: number;
+    id: number;
+    rawBytes: number[];
+  }[];
+  rawKeymapBuffer?: number[];
+}
+
+/**
+ * 从设备读取全部数据并返回结构化对象
+ */
+export async function dumpDeviceData(
+  definition: KeyboardDefinition,
+  onProgress?: (msg: string) => void,
+): Promise<DeviceDump> {
+  const log = (msg: string) => {
+    console.log(`[DeviceDump] ${msg}`);
+    onProgress?.(msg);
+  };
+
+  log('📡 读取协议版本...');
+  const protocolVersion = await getProtocolVersion();
+  log(`协议版本: ${protocolVersion}`);
+
+  log('📡 读取固件版本...');
+  const firmwareVersion = await getFirmwareVersion();
+  log(`固件版本: 0x${firmwareVersion.toString(16)}`);
+
+  log('📡 读取层数...');
+  const layerCount = await getLayerCount();
+  log(`层数: ${layerCount}`);
+
+  const { rows, cols } = definition.matrix;
+
+  // 读取全部 keymap
+  log(`📡 读取完整 keymap (${layerCount}层 × ${rows}行 × ${cols}列)...`);
+  const keymap: DeviceDump['keymap'] = [];
+
+  for (let layer = 0; layer < layerCount; layer++) {
+    log(`  Layer ${layer}...`);
+    const keys: { row: number; col: number; keycode: number; keycodeHex: string }[] = [];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        try {
+          const kc = await getKeycode(layer, row, col);
+          keys.push({
+            row, col,
+            keycode: kc,
+            keycodeHex: `0x${kc.toString(16).toUpperCase().padStart(4, '0')}`,
+          });
+        } catch {
+          keys.push({ row, col, keycode: -1, keycodeHex: 'ERROR' });
+        }
+      }
+    }
+    keymap.push({ layer, keys });
+  }
+
+  // 尝试批量读取 keymap buffer (用于原始分析)
+  let rawKeymapBuffer: number[] | undefined;
+  try {
+    log('📡 读取原始 keymap buffer...');
+    const totalBytes = layerCount * rows * cols * 2;
+    rawKeymapBuffer = [];
+    const chunkSize = 28; // VIA_REPORT_SIZE(32) - 4 bytes header
+    for (let offset = 0; offset < totalBytes; offset += chunkSize) {
+      const size = Math.min(chunkSize, totalBytes - offset);
+      const response = await sendCommand([
+        ViaCommand.DynamicKeymapGetBuffer,
+        (offset >> 8) & 0xFF,
+        offset & 0xFF,
+        size,
+      ]);
+      for (let i = 0; i < size; i++) {
+        rawKeymapBuffer.push(response[4 + i]);
+      }
+    }
+    log(`原始 buffer 读取完成: ${rawKeymapBuffer.length} bytes`);
+  } catch (err) {
+    log('⚠️ 原始 buffer 读取失败（可能固件不支持）');
+    rawKeymapBuffer = undefined;
+  }
+
+  // 读取所有灯效自定义值
+  log('📡 读取灯效自定义值...');
+  const customValues: DeviceDump['customValues'] = [];
+
+  if (definition.menus) {
+    for (const menu of definition.menus) {
+      for (const section of menu.content) {
+        for (const control of section.content) {
+          const [nameId, channel, id] = control.content;
+          try {
+            const response = await getCustomValue(channel, id);
+            customValues.push({
+              name: nameId,
+              channel,
+              id,
+              rawBytes: Array.from(response),
+            });
+            log(`  ${nameId}: [${response.join(', ')}]`);
+          } catch {
+            log(`  ${nameId}: 读取失败`);
+            customValues.push({ name: nameId, channel, id, rawBytes: [] });
+          }
+        }
+      }
+    }
+  }
+
+  log('✅ 数据读取完成！');
+
+  return {
+    timestamp: new Date().toISOString(),
+    protocolVersion,
+    firmwareVersion,
+    firmwareVersionHex: `0x${firmwareVersion.toString(16).toUpperCase()}`,
+    layerCount,
+    matrixRows: rows,
+    matrixCols: cols,
+    keymap,
+    customValues,
+    rawKeymapBuffer,
+  };
+}
+
+/**
+ * Dump 数据并下载为 JSON 文件
+ */
+export async function exportDeviceData(
+  definition: KeyboardDefinition,
+  onProgress?: (msg: string) => void,
+): Promise<void> {
+  const dump = await dumpDeviceData(definition, onProgress);
+
+  const blob = new Blob(
+    [JSON.stringify(dump, null, 2)],
+    { type: 'application/json' },
+  );
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${definition.name}_dump_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+

@@ -778,26 +778,56 @@ body {
 
 /* === Lighting Panel === */
 .lighting-panel {
-  padding: 24px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  max-width: 600px;
+  gap: 16px;
+  overflow-y: auto;
+  flex: 1;
 }
 
-.lighting-section {
+.lighting-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lighting-header h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.lighting-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .lighting-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lighting-card {
   background: var(--bg-secondary);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   padding: 20px;
+  animation: fadeIn 0.3s ease;
 }
 
-.lighting-section h3 {
-  font-size: 14px;
+.lighting-card-title {
+  font-size: 1rem;
   font-weight: 600;
   margin-bottom: 16px;
   color: var(--text-primary);
-  text-transform: capitalize;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .lighting-control {
@@ -806,19 +836,23 @@ body {
   justify-content: space-between;
   padding: 10px 0;
   border-bottom: 1px solid var(--border-color);
+  gap: 12px;
 }
 
 .lighting-control:last-child {
   border-bottom: none;
 }
 
-.lighting-control label {
-  font-size: 13px;
+.lighting-control-label {
+  font-size: 0.9rem;
+  font-weight: 500;
   color: var(--text-secondary);
+  white-space: nowrap;
+  min-width: 70px;
 }
 
 .lighting-control input[type="range"] {
-  width: 180px;
+  flex: 1;
   height: 4px;
   appearance: none;
   background: var(--bg-hover);
@@ -842,10 +876,11 @@ body {
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 0.85rem;
   border-radius: var(--radius-sm);
   outline: none;
   cursor: pointer;
+  min-width: 140px;
 }
 
 .lighting-control select:focus {
@@ -853,11 +888,21 @@ body {
 }
 
 .lighting-control input[type="color"] {
-  width: 40px;
-  height: 30px;
-  border: none;
+  width: 44px;
+  height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
   background: transparent;
   cursor: pointer;
+  padding: 2px;
+}
+
+.lighting-value {
+  min-width: 36px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
 /* === Toast === */
