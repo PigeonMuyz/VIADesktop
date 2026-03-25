@@ -279,7 +279,7 @@ export function enableMockMode(definition: KeyboardDefinition, layers = 4): void
       0: 0xE0, 1: 0xE3, 2: 0xE2,
       5: 0x2C,
       9: 0xE6, 10: 0xE7,
-      12: 0x5101, 13: 0x50, 14: 0x51, 15: 0x4F  // MO(1) Left Down Right
+      12: 0x5221, 13: 0x50, 14: 0x51, 15: 0x4F  // MO(1) Left Down Right
     }
   };
 
