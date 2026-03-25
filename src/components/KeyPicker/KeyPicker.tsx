@@ -62,10 +62,28 @@ export default function KeyPicker() {
     <div className="keypicker-panel">
       <div className="keypicker-header">
         <span className="keypicker-title">按键映射</span>
-        <span className="keypicker-selected-info">
-          [{selectedKey.matrixPos}] Layer {currentLayer}
-          {currentKeycode !== null && ` → ${getKeycodeLabel(currentKeycode)}`}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            className="btn btn-sm btn-danger"
+            onClick={() => assignKeycode(0x0000)}
+            title="清空此键位 (KC_NO) - 按下无任何响应"
+            style={{ padding: '3px 10px', fontSize: 11 }}
+          >
+            ✕ 清空
+          </button>
+          <button
+            className="btn btn-sm"
+            onClick={() => assignKeycode(0x0001)}
+            title="设为透传 (KC_TRNS) - 穿透到下层"
+            style={{ padding: '3px 10px', fontSize: 11 }}
+          >
+            ▽ 透传
+          </button>
+          <span className="keypicker-selected-info">
+            [{selectedKey.matrixPos}] L{currentLayer}
+            {currentKeycode !== null && ` → ${getKeycodeLabel(currentKeycode)}`}
+          </span>
+        </div>
       </div>
 
       <div className="keypicker-categories">
