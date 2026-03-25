@@ -5,7 +5,7 @@ import type { KeyboardDefinition, ParsedKey, DeviceInfo, PresetMatch } from '../
 import { parseKLELayout } from '../lib/kle-parser';
 import { getKeycodeLabel, registerCustomKeycodes } from '../lib/keycode-map';
 import {
-  enableMockMode, isMockMode, getMockKeymap, setMockKeycode,
+  enableMockMode, isMockMode, getMockKeymap, setMockKeycode, disableMockMode,
   requestDevice, disconnectDevice, getLayerCount, getFullKeymap,
   setKeycode as hidSetKeycode, isWebHIDSupported, getConnectedDevices,
 } from '../lib/hid-device';
@@ -184,6 +184,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
           const layerCount = await getLayerCount();
           const def = get().definition;
           if (def) {
+            disableMockMode(); // 真实设备已连接，关闭 mock
             const km = await getFullKeymap(layerCount, def.matrix.rows, def.matrix.cols);
             set({ layers: layerCount, keymap: km });
           }
@@ -230,8 +231,10 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
       selectedKey: null,
     });
 
-    // 如果在 mock 模式或无 keymap，则初始化 mock 数据
-    if (isMockMode() || get().keymap.length === 0) {
+    // 只有在 mock 模式下或没有真实设备连接时，才使用 mock 数据
+    const device = get().device;
+    const isRealDevice = device && !device.productName.includes('(模拟)');
+    if (!isRealDevice && (isMockMode() || get().keymap.length === 0)) {
       enableMockMode(def, get().layers);
       set({ keymap: getMockKeymap() });
     }

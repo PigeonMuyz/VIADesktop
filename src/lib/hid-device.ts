@@ -364,6 +364,10 @@ export function enableMockMode(definition: KeyboardDefinition, layers = 4): void
   }
 }
 
+export function disableMockMode(): void {
+  mockMode = false;
+}
+
 export function isMockMode(): boolean {
   return mockMode;
 }
