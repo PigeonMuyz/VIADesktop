@@ -9,9 +9,7 @@ export default function DevicePanel() {
   const isConnecting = useKeyboardStore(s => s.isConnecting);
   const definition = useKeyboardStore(s => s.definition);
   const connectDevice = useKeyboardStore(s => s.connectDevice);
-  const disconnectCurrentDevice = useKeyboardStore(s => s.disconnectCurrentDevice);
   const loadDefinitionFromFile = useKeyboardStore(s => s.loadDefinitionFromFile);
-  const startMockMode = useKeyboardStore(s => s.startMockMode);
   const presetMatches = useKeyboardStore(s => s.presetMatches);
   const loadDefinition = useKeyboardStore(s => s.loadDefinition);
   const showToast = useKeyboardStore(s => s.showToast);

@@ -1,7 +1,7 @@
 // 预设匹配推荐面板
 
 import { useKeyboardStore } from '../../store/keyboard-store';
-import { findSimilarPresets, getPresetLibrary } from '../../lib/preset-matcher';
+import { getPresetLibrary } from '../../lib/preset-matcher';
 import { useRef } from 'react';
 
 export default function PresetMatcher() {

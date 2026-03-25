@@ -1,7 +1,7 @@
 // 近似键盘预设匹配器
 // 当用户连接的键盘没有精确匹配的定义时，通过多维度特征匹配推荐最相似的预设
 
-import type { KeyboardDefinition, PresetMatch, ParsedKey } from '../types/keyboard';
+import type { KeyboardDefinition, PresetMatch } from '../types/keyboard';
 import { parseKLELayout, getLayoutBounds } from './kle-parser';
 
 // 已加载的预设库
@@ -165,7 +165,7 @@ export function findSimilarPresets(
 }
 
 // 根据矩阵和按键数量分类键盘尺寸
-function classifyKeyboard(matrix: { rows: number; cols: number }, keyCount: number): string {
+function classifyKeyboard(_matrix: { rows: number; cols: number }, keyCount: number): string {
   if (keyCount >= 100) return 'Full-Size (100%)';
   if (keyCount >= 90) return '96%';
   if (keyCount >= 82) return 'TKL (80%)';
@@ -214,8 +214,8 @@ function calculateNameSimilarity(a: string, b: string): number {
   }
 
   // 数字系列匹配 (例如 65, 68, 75 等键盘尺寸标识)
-  const numA = na.match(/\d+/g) || [];
-  const numB = nb.match(/\d+/g) || [];
+  const numA: string[] = na.match(/\d+/g) || [];
+  const numB: string[] = nb.match(/\d+/g) || [];
   let numBonus = 0;
   for (const n of numA) {
     if (numB.includes(n)) numBonus += 0.1;
