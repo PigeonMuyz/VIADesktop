@@ -66,6 +66,7 @@ interface KeyboardStore {
   layers: number;
   currentLayer: number;
   keymap: number[][][];
+  savedKeymap: number[][][]; // 设备上的当前状态（用于 diff）
   keymapSource: 'mock' | 'device' | 'none';
   selectedKey: ParsedKey | null;
   isDirty: boolean;
@@ -116,6 +117,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   layers: 4,
   currentLayer: 0,
   keymap: [],
+  savedKeymap: [],
   keymapSource: 'none',
   selectedKey: null,
   isDirty: false,
@@ -178,7 +180,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
             if (def) {
               disableMockMode();
               const km = await getFullKeymap(layerCount, def.matrix.rows, def.matrix.cols);
-              set({ layers: layerCount, keymap: km, keymapSource: 'device' });
+              set({ layers: layerCount, keymap: km, savedKeymap: JSON.parse(JSON.stringify(km)), keymapSource: 'device' });
             }
             } catch (e) {
               console.warn('恢复 keymap 失败:', e);
@@ -223,7 +225,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
           if (def) {
             disableMockMode(); // 真实设备已连接，关闭 mock
             const km = await getFullKeymap(layerCount, def.matrix.rows, def.matrix.cols);
-            set({ layers: layerCount, keymap: km, keymapSource: 'device' });
+            set({ layers: layerCount, keymap: km, savedKeymap: JSON.parse(JSON.stringify(km)), keymapSource: 'device' });
           }
         } catch (e) {
           console.warn('读取 keymap 失败, 可能需要先加载定义:', e);
@@ -359,16 +361,23 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
 
     set({ isWriting: true });
     try {
-      // 将所有 keymap 写入设备
+      // 只写入修改过的键（对比 savedKeymap）
+      const savedKm = get().savedKeymap;
+      let writeCount = 0;
       for (let layer = 0; layer < keymap.length; layer++) {
         for (let row = 0; row < keymap[layer].length; row++) {
           for (let col = 0; col < keymap[layer][row].length; col++) {
-            await hidSetKeycode(layer, row, col, keymap[layer][row][col]);
+            const current = keymap[layer][row][col];
+            const saved = savedKm?.[layer]?.[row]?.[col];
+            if (current !== saved) {
+              await hidSetKeycode(layer, row, col, current);
+              writeCount++;
+            }
           }
         }
       }
-      set({ isDirty: false });
-      get().showToast('✅ 配置已成功写入键盘');
+      set({ isDirty: false, savedKeymap: JSON.parse(JSON.stringify(keymap)) });
+      get().showToast(`✅ 已写入 ${writeCount} 个修改的按键`);
     } catch (err) {
       console.error('写入键盘失败:', err);
       get().showToast('❌ 写入失败，请检查设备连接');
