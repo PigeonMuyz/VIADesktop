@@ -428,9 +428,25 @@ const LABELS: Record<string, string> = {
   'Color': '颜色',
 };
 
+// 静态灯效（不需要速度的模式）
+const STATIC_EFFECTS = new Set([
+  'none', 'solid_color', 'light', 'fixed wave', 'alphas_mods',
+]);
+
 // ---- 翻译下拉选项 ----
 function translateOption(label: string): string {
   return EFFECT_CN[label] || label;
+}
+
+// 根据当前灯效模式名判断是否为静态效果
+function isStaticEffect(section: MenuSection, values: LightingValues): boolean {
+  const effectCtrl = section.content.find(c => c.label === 'Effect');
+  if (!effectCtrl) return false;
+  const key = `${effectCtrl.content[1]}_${effectCtrl.content[2]}`;
+  const val = values[key] ?? 0;
+  const options = (effectCtrl.options as [string, number][]) || [];
+  const opt = options.find(([, v]) => v === val);
+  return opt ? STATIC_EFFECTS.has(opt[0]) : false;
 }
 
 // ---- 卡片组件 ----
@@ -446,14 +462,21 @@ function CardView({
   const title = TITLES[section.label] || `💡 ${section.label}`;
   const desc = ZONE_DESC[section.label] || '';
 
+  const staticMode = isStaticEffect(section, values);
+
   return (
     <div style={S.card}>
       <div style={S.cardTitle}>{title}</div>
       {desc && <div style={S.cardDesc}>{desc}</div>}
       {section.content.map((ctrl, i) => {
         if (ctrl.showIf && !evaluateShowIf(ctrl.showIf)) return null;
+        // 静态灯效隐藏速度
+        if (staticMode && ctrl.label === 'Effect Speed') return null;
         const remaining = section.content.slice(i + 1);
-        const isLast = remaining.every(c => c.showIf && !evaluateShowIf(c.showIf));
+        const isLast = remaining.every(c =>
+          (c.showIf && !evaluateShowIf(c.showIf)) ||
+          (staticMode && c.label === 'Effect Speed')
+        );
         return (
           <ControlRow key={i} control={ctrl} values={values}
             updateValue={updateValue} writeValue={writeValue} isLast={isLast} />
@@ -543,18 +566,28 @@ function ControlRow({
     const h = values[key + '_h'] ?? 0;
     const s = values[key + '_s'] ?? 255;
     const hexColor = hidToHex(h, s);
+    const applyHex = (hex: string) => {
+      if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+        const [newH, newS] = hexToHid(hex);
+        updateValue(key + '_h', newH);
+        updateValue(key + '_s', newS);
+        writeValue(channel, id, newH, newS);
+      }
+    };
     return (
       <div style={rowStyle}>
         <span style={S.label}>{labelText}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, justifyContent: 'flex-end' }}>
-          <span style={S.valueText}>H:{h} S:{s}</span>
-          <input type="color" value={hexColor} style={S.colorPicker}
-            onChange={e => {
-              const [newH, newS] = hexToHid(e.target.value);
-              updateValue(key + '_h', newH);
-              updateValue(key + '_s', newS);
-              writeValue(channel, id, newH, newS);
+          <input type="text" value={hexColor}
+            onChange={e => applyHex(e.target.value)}
+            style={{
+              width: 80, padding: '3px 6px', background: '#1e1e3a',
+              border: '1px solid rgba(255,255,255,0.1)', color: '#e8e8f0',
+              borderRadius: 4, fontSize: 12, fontFamily: 'monospace',
+              textAlign: 'center',
             }} />
+          <input type="color" value={hexColor} style={S.colorPicker}
+            onChange={e => applyHex(e.target.value)} />
         </div>
       </div>
     );
