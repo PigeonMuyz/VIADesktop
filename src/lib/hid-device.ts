@@ -214,30 +214,71 @@ export async function resetKeymap(): Promise<void> {
   await sendCommand([ViaCommand.DynamicKeymapReset]);
 }
 
-// 批量获取整层 keymap
+// 批量获取整层 keymap (使用 DynamicKeymapGetBuffer 高性能读取)
 export async function getFullKeymap(
   layerCount: number,
   rows: number,
   cols: number
 ): Promise<number[][][]> {
-  const keymap: number[][][] = [];
-  for (let layer = 0; layer < layerCount; layer++) {
-    const layerData: number[][] = [];
-    for (let row = 0; row < rows; row++) {
-      const rowData: number[] = [];
-      for (let col = 0; col < cols; col++) {
-        try {
-          const kc = await getKeycode(layer, row, col);
-          rowData.push(kc);
-        } catch {
-          rowData.push(0);
-        }
+  // 每个 keycode 2 字节，总共 layerCount * rows * cols * 2 字节
+  const totalBytes = layerCount * rows * cols * 2;
+
+  try {
+    // 使用 DynamicKeymapGetBuffer 批量读取（约14次 HID 请求 vs 384次逐键读取）
+    const buffer: number[] = [];
+    const chunkSize = 28; // VIA_REPORT_SIZE(32) - 4 bytes header
+    for (let offset = 0; offset < totalBytes; offset += chunkSize) {
+      const size = Math.min(chunkSize, totalBytes - offset);
+      const response = await sendCommand([
+        ViaCommand.DynamicKeymapGetBuffer,
+        (offset >> 8) & 0xFF,
+        offset & 0xFF,
+        size,
+      ]);
+      for (let i = 0; i < size; i++) {
+        buffer.push(response[4 + i]);
       }
-      layerData.push(rowData);
     }
-    keymap.push(layerData);
+
+    // 解析 buffer 为 [layer][row][col] 结构
+    const keymap: number[][][] = [];
+    let byteIdx = 0;
+    for (let layer = 0; layer < layerCount; layer++) {
+      const layerData: number[][] = [];
+      for (let row = 0; row < rows; row++) {
+        const rowData: number[] = [];
+        for (let col = 0; col < cols; col++) {
+          const hi = buffer[byteIdx++] ?? 0;
+          const lo = buffer[byteIdx++] ?? 0;
+          rowData.push((hi << 8) | lo);
+        }
+        layerData.push(rowData);
+      }
+      keymap.push(layerData);
+    }
+    return keymap;
+  } catch (err) {
+    // 回退到逐键读取（老固件可能不支持 GetBuffer）
+    console.warn('Buffer 读取失败,回退到逐键读取:', err);
+    const keymap: number[][][] = [];
+    for (let layer = 0; layer < layerCount; layer++) {
+      const layerData: number[][] = [];
+      for (let row = 0; row < rows; row++) {
+        const rowData: number[] = [];
+        for (let col = 0; col < cols; col++) {
+          try {
+            const kc = await getKeycode(layer, row, col);
+            rowData.push(kc);
+          } catch {
+            rowData.push(0);
+          }
+        }
+        layerData.push(rowData);
+      }
+      keymap.push(layerData);
+    }
+    return keymap;
   }
-  return keymap;
 }
 
 // 获取自定义值 (用于灯效等菜单控制)

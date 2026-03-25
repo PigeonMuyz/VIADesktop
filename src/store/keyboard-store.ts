@@ -66,6 +66,7 @@ interface KeyboardStore {
   layers: number;
   currentLayer: number;
   keymap: number[][][];
+  keymapSource: 'mock' | 'device' | 'none';
   selectedKey: ParsedKey | null;
   isDirty: boolean;
 
@@ -114,9 +115,10 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   layers: 4,
   currentLayer: 0,
   keymap: [],
+  keymapSource: 'none',
   selectedKey: null,
   isDirty: false,
-  autoWrite: false,
+  autoWrite: true,
   isWriting: false,
   keyDetectionEnabled: false,
   uiScale: parseFloat(localStorage.getItem('via-ui-scale') || '1'),
@@ -175,7 +177,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
             if (def) {
               disableMockMode();
               const km = await getFullKeymap(layerCount, def.matrix.rows, def.matrix.cols);
-              set({ layers: layerCount, keymap: km });
+              set({ layers: layerCount, keymap: km, keymapSource: 'device' });
             }
             } catch (e) {
               console.warn('恢复 keymap 失败:', e);
@@ -220,7 +222,7 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
           if (def) {
             disableMockMode(); // 真实设备已连接，关闭 mock
             const km = await getFullKeymap(layerCount, def.matrix.rows, def.matrix.cols);
-            set({ layers: layerCount, keymap: km });
+            set({ layers: layerCount, keymap: km, keymapSource: 'device' });
           }
         } catch (e) {
           console.warn('读取 keymap 失败, 可能需要先加载定义:', e);
@@ -265,10 +267,10 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
       selectedKey: null,
     });
 
-    // 初始化 mock keymap 作为占位数据（真实设备连接后会被覆盖）
-    if (get().keymap.length === 0) {
+    // 仅在没有真实设备 keymap 时设置 mock 占位数据
+    if (get().keymapSource !== 'device') {
       enableMockMode(def, get().layers);
-      set({ keymap: getMockKeymap() });
+      set({ keymap: getMockKeymap(), keymapSource: 'mock' });
     }
   },
 
