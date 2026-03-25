@@ -301,19 +301,36 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
 
     const { row, col } = selectedKey;
 
+    // 检测层切换 keycode，提取目标层
+    // MO(x) = 0x5100+x, TG(x) = 0x5300+x, TO(x) = 0x5200+x, TT(x) = 0x5B00+x
+    let targetLayer = -1;
+    if ((keycode & 0xFF00) === 0x5100) targetLayer = keycode & 0xFF; // MO
+    else if ((keycode & 0xFF00) === 0x5200) targetLayer = keycode & 0xFF; // TO
+    else if ((keycode & 0xFF00) === 0x5300) targetLayer = keycode & 0xFF; // TG
+    else if ((keycode & 0xFF00) === 0x5B00) targetLayer = keycode & 0xFF; // TT
+
     if (isMockMode()) {
       setMockKeycode(currentLayer, row, col, keycode);
       set({ keymap: [...getMockKeymap()], isDirty: true });
     } else {
       try {
-        // 如果开启自动写入，直接写入设备
         if (autoWrite) {
           await hidSetKeycode(currentLayer, row, col, keycode);
         }
-        // 更新本地 keymap
         const km = [...get().keymap];
         if (km[currentLayer]?.[row]) {
           km[currentLayer][row][col] = keycode;
+
+          // 自动将目标层同位置设为透传
+          if (targetLayer >= 0 && targetLayer < km.length && targetLayer !== currentLayer) {
+            if (km[targetLayer]?.[row]) {
+              km[targetLayer][row][col] = 0x0001; // KC_TRNS
+              if (autoWrite) {
+                await hidSetKeycode(targetLayer, row, col, 0x0001);
+              }
+            }
+          }
+
           set({ keymap: km, isDirty: !autoWrite });
         }
       } catch (err) {
@@ -322,7 +339,11 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
       }
     }
 
-    get().showToast(`已设置 ${getKeycodeLabel(keycode)}`);
+    let toastMsg = `已设置 ${getKeycodeLabel(keycode)}`;
+    if (targetLayer >= 0 && targetLayer < get().keymap.length && targetLayer !== currentLayer) {
+      toastMsg += ` (Layer ${targetLayer} 同位置已自动设为透传)`;
+    }
+    get().showToast(toastMsg);
   },
 
   // 写入全部修改到键盘
