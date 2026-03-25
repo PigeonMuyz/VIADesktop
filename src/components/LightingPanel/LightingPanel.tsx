@@ -1,4 +1,4 @@
-// 灯效控制面板 - 通过 VIA 协议读写设备灯效设置
+// 灯效控制面板 - 通过 VIA 协议读写设备灯效设置 (v2 纯内联样式)
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useKeyboardStore } from '../../store/keyboard-store';
@@ -10,7 +10,7 @@ import {
   isMockMode,
 } from '../../lib/hid-device';
 
-// 将 2 字节 HID 值解析为 HSV 颜色
+// ---- 颜色工具 ----
 function hidToHex(h: number, s: number): string {
   const hue = (h / 255) * 360;
   const sat = s / 255;
@@ -44,8 +44,71 @@ function hexToHid(hex: string): [number, number] {
   return [Math.round((h / 360) * 255), Math.round(s * 255)];
 }
 
+// ---- 样式常量 ----
+const S = {
+  panel: {
+    display: 'flex', flexDirection: 'column' as const, gap: 0,
+    padding: '16px 24px', flex: 1, overflowY: 'auto' as const,
+  },
+  header: {
+    display: 'flex', justifyContent: 'flex-end', gap: 8,
+    marginBottom: 20,
+  },
+  grid: {
+    display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)',
+    gap: 20,
+  },
+  card: {
+    background: '#141428', borderRadius: 12,
+    border: '1px solid rgba(255,255,255,0.08)',
+    padding: 20, display: 'flex', flexDirection: 'column' as const,
+  },
+  cardTitle: {
+    fontSize: 15, fontWeight: 700 as const, color: '#e8e8f0',
+    marginBottom: 16, paddingBottom: 12, lineHeight: '24px',
+    borderBottom: '1px solid rgba(255,255,255,0.08)',
+    overflow: 'visible' as const,
+  },
+  row: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between' as const,
+    padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.06)',
+    gap: 12,
+  },
+  rowLast: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between' as const,
+    padding: '10px 0', gap: 12,
+  },
+  label: {
+    fontSize: 13, fontWeight: 600 as const, color: '#c0c0d0',
+    whiteSpace: 'nowrap' as const, minWidth: 80,
+    lineHeight: '20px', overflow: 'visible' as const,
+  },
+  valueText: {
+    fontSize: 12, color: '#7b7b95', fontFamily: 'monospace',
+    minWidth: 36, textAlign: 'right' as const,
+  },
+  slider: {
+    flex: 1, height: 4, cursor: 'pointer',
+    accentColor: '#00d2ff',
+  },
+  select: {
+    padding: '4px 8px', background: '#1e1e3a',
+    border: '1px solid rgba(255,255,255,0.1)',
+    color: '#e8e8f0', borderRadius: 6, fontSize: 13,
+    cursor: 'pointer', minWidth: 140,
+  },
+  colorPicker: {
+    width: 36, height: 28, border: 'none', borderRadius: 4,
+    cursor: 'pointer', background: 'transparent',
+  },
+  off: {
+    color: '#6a6a80', fontSize: 13, padding: '12px 0',
+  },
+};
+
 type LightingValues = Record<string, number>;
 
+// ---- 主组件 ----
 export default function LightingPanel() {
   const definition = useKeyboardStore(s => s.definition);
   const device = useKeyboardStore(s => s.device);
@@ -79,11 +142,9 @@ export default function LightingPanel() {
             } else {
               const response = await getCustomValue(channel, id);
               if (control.type === 'color') {
-                // 颜色: 2 字节 [H, S]
                 vals[key + '_h'] = response[0] ?? 0;
                 vals[key + '_s'] = response[1] ?? 0;
               } else {
-                // range / dropdown: 只取第一字节
                 vals[key] = response[0] ?? 0;
               }
             }
@@ -148,7 +209,7 @@ export default function LightingPanel() {
 
   if (!definition?.menus?.length) {
     return (
-      <div style={{ padding: 24, color: 'var(--text-muted)', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12 }}>
+      <div style={{ padding: 40, color: '#6a6a80', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12 }}>
         <span style={{ fontSize: 48 }}>💡</span>
         <p>当前键盘定义未包含灯效菜单配置。</p>
       </div>
@@ -157,7 +218,7 @@ export default function LightingPanel() {
 
   if (loading) {
     return (
-      <div style={{ padding: 24, color: 'var(--text-muted)', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+      <div style={{ padding: 40, color: '#6a6a80', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
         <div className="loading-spinner" />
         <p>正在读取设备灯效设置...</p>
       </div>
@@ -165,23 +226,18 @@ export default function LightingPanel() {
   }
 
   return (
-    <div className="lighting-panel">
-      {/* Header */}
-      <div className="lighting-header">
-        <h2>💡 灯效控制</h2>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-sm" onClick={loadValues}>🔄 重新读取</button>
-          <button className="btn btn-sm btn-primary" onClick={handleSave} disabled={saving}>
-            {saving ? '⏳ 保存中...' : '💾 保存到键盘'}
-          </button>
-        </div>
+    <div style={S.panel}>
+      <div style={S.header}>
+        <button className="btn btn-sm" onClick={loadValues}>🔄 重新读取</button>
+        <button className="btn btn-sm btn-primary" onClick={handleSave} disabled={saving}>
+          {saving ? '⏳ 保存中...' : '💾 保存到键盘'}
+        </button>
       </div>
 
-      {/* Cards Grid */}
-      <div className="lighting-grid">
+      <div style={S.grid}>
         {definition.menus.map((menu, mi) =>
           menu.content.map((section, si) => (
-            <LightingCard
+            <CardView
               key={`${mi}-${si}`}
               section={section}
               values={values}
@@ -196,20 +252,22 @@ export default function LightingPanel() {
   );
 }
 
-// --- 灯效卡片 ---
-const SECTION_ICONS: Record<string, string> = {
-  'logo': '🏷️',
-  'rgb matrix': '🌈',
-  'encoder': '🎛️',
+// ---- 卡片标题映射 ----
+const TITLES: Record<string, string> = {
+  'logo': '🏷️ Logo 灯',
+  'rgb matrix': '🌈 RGB 矩阵灯',
+  'encoder': '🎛️ 编码器灯',
 };
 
-const SECTION_LABELS: Record<string, string> = {
-  'logo': 'Logo 灯',
-  'rgb matrix': 'RGB 矩阵灯',
-  'encoder': '编码器灯 / 旋钮灯',
+const LABELS: Record<string, string> = {
+  'Brightness': '亮度',
+  'Effect': '灯效模式',
+  'Effect Speed': '灯效速度',
+  'Color': '颜色',
 };
 
-function LightingCard({
+// ---- 卡片组件 ----
+function CardView({
   section, values, updateValue, writeValue, evaluateShowIf,
 }: {
   section: MenuSection;
@@ -218,114 +276,107 @@ function LightingCard({
   writeValue: (channel: number, id: number, ...data: number[]) => void;
   evaluateShowIf: (cond?: string) => boolean;
 }) {
-  const icon = SECTION_ICONS[section.label] || '💡';
-  const label = SECTION_LABELS[section.label] || section.label;
-  const visibleControls = section.content.filter(c => evaluateShowIf(c.showIf));
+  const title = TITLES[section.label] || `💡 ${section.label}`;
+  const controls = section.content.filter(c => evaluateShowIf(c.showIf));
 
   return (
-    <div className="lighting-card">
-      <div className="lighting-card-title">{icon} {label}</div>
-      {visibleControls.map((control, ci) => (
-        <LightingControlView
-          key={ci}
-          control={control}
-          values={values}
-          updateValue={updateValue}
-          writeValue={writeValue}
-        />
-      ))}
-      {visibleControls.length === 0 && (
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', padding: '8px 0' }}>
-          灯效已关闭，无可调节项
-        </div>
-      )}
+    <div style={S.card}>
+      <div style={S.cardTitle}>{title}</div>
+      {controls.length === 0 ? (
+        <div style={S.off}>灯效已关闭，仅显示模式选择</div>
+      ) : null}
+      {/* 始终渲染 Effect dropdown（不受 showIf 限制） */}
+      {section.content.map((ctrl, i) => {
+        // showIf 控制的非 dropdown 控件
+        if (ctrl.showIf && !evaluateShowIf(ctrl.showIf)) return null;
+
+        const isLast = i === section.content.length - 1 ||
+          section.content.slice(i + 1).every(c => c.showIf && !evaluateShowIf(c.showIf));
+
+        return (
+          <ControlRow
+            key={i}
+            control={ctrl}
+            values={values}
+            updateValue={updateValue}
+            writeValue={writeValue}
+            isLast={isLast}
+          />
+        );
+      })}
     </div>
   );
 }
 
-// --- 灯效控件 ---
-const LABEL_MAP: Record<string, string> = {
-  'Brightness': '亮度',
-  'Effect': '灯效模式',
-  'Effect Speed': '灯效速度',
-  'Color': '颜色',
-};
-
-function LightingControlView({
-  control, values, updateValue, writeValue,
+// ---- 控件行 ----
+function ControlRow({
+  control, values, updateValue, writeValue, isLast,
 }: {
   control: MenuControl;
   values: LightingValues;
   updateValue: (key: string, value: number) => void;
   writeValue: (channel: number, id: number, ...data: number[]) => void;
+  isLast: boolean;
 }) {
   const [, channel, id] = control.content;
   const key = `${channel}_${id}`;
   const value = values[key] ?? 0;
-  const displayLabel = LABEL_MAP[control.label] || control.label;
+  const labelText = LABELS[control.label] || control.label;
 
-  const handleChange = (newValue: number) => {
-    updateValue(key, newValue);
-    writeValue(channel, id, newValue);
+  const handleChange = (v: number) => {
+    updateValue(key, v);
+    writeValue(channel, id, v);
   };
 
-  switch (control.type) {
-    case 'range': {
-      const [min, max] = (control.options as number[]) || [0, 255];
-      return (
-        <div className="lighting-control">
-          <span className="lighting-control-label">{displayLabel}</span>
-          <input
-            type="range"
-            min={min}
-            max={max}
-            value={value}
-            onChange={(e) => handleChange(parseInt(e.target.value))}
-          />
-          <span className="lighting-value">{value}</span>
-        </div>
-      );
-    }
+  const rowStyle = isLast ? S.rowLast : S.row;
 
-    case 'dropdown': {
-      const options = (control.options as [string, number][]) || [];
-      return (
-        <div className="lighting-control">
-          <span className="lighting-control-label">{displayLabel}</span>
-          <select value={value} onChange={(e) => handleChange(parseInt(e.target.value))}>
-            {options.map(([label, val]) => (
-              <option key={val} value={val}>{label}</option>
-            ))}
-          </select>
-        </div>
-      );
-    }
-
-    case 'color': {
-      const h = values[key + '_h'] ?? 0;
-      const s = values[key + '_s'] ?? 255;
-      const hexColor = hidToHex(h, s);
-      return (
-        <div className="lighting-control">
-          <span className="lighting-control-label">{displayLabel}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input
-              type="color"
-              value={hexColor}
-              onChange={(e) => {
-                const [newH, newS] = hexToHid(e.target.value);
-                updateValue(key + '_h', newH);
-                updateValue(key + '_s', newS);
-                writeValue(channel, id, newH, newS);
-              }}
-            />
-            <span className="lighting-value">H:{h} S:{s}</span>
-          </div>
-        </div>
-      );
-    }
-
-    default:
-      return null;
+  if (control.type === 'range') {
+    const [min, max] = (control.options as number[]) || [0, 255];
+    return (
+      <div style={rowStyle}>
+        <span style={S.label}>{labelText}</span>
+        <input type="range" min={min} max={max} value={value}
+          style={S.slider} onChange={e => handleChange(parseInt(e.target.value))} />
+        <span style={S.valueText}>{value}</span>
+      </div>
+    );
   }
+
+  if (control.type === 'dropdown') {
+    const options = (control.options as [string, number][]) || [];
+    return (
+      <div style={rowStyle}>
+        <span style={S.label}>{labelText}</span>
+        <select value={value} style={S.select}
+          onChange={e => handleChange(parseInt(e.target.value))}>
+          {options.map(([label, val]) => (
+            <option key={val} value={val}>{label}</option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
+  if (control.type === 'color') {
+    const h = values[key + '_h'] ?? 0;
+    const s = values[key + '_s'] ?? 255;
+    const hexColor = hidToHex(h, s);
+    return (
+      <div style={rowStyle}>
+        <span style={S.label}>{labelText}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, justifyContent: 'flex-end' }}>
+          <span style={S.valueText}>H:{h} S:{s}</span>
+          <input type="color" value={hexColor} style={S.colorPicker}
+            onChange={e => {
+              const [newH, newS] = hexToHid(e.target.value);
+              updateValue(key + '_h', newH);
+              updateValue(key + '_s', newS);
+              writeValue(channel, id, newH, newS);
+            }} />
+        </div>
+      </div>
+    );
+  }
+
+  return null;
 }

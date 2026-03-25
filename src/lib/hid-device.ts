@@ -118,9 +118,24 @@ export async function reconnectDevice(vendorId: number, productId: number): Prom
 
     if (!device) return false;
 
-    if (!device.opened) {
-      await device.open();
+    // 如果设备已经 open，直接复用
+    if (device.opened) {
+      currentDevice = device;
+      return true;
     }
+
+    // 尝试 open，如果 InvalidStateError 则等待后重试
+    try {
+      await device.open();
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'InvalidStateError') {
+        await new Promise(r => setTimeout(r, 500));
+        if (!device.opened) await device.open();
+      } else {
+        throw err;
+      }
+    }
+
     currentDevice = device;
     return true;
   } catch (err) {
