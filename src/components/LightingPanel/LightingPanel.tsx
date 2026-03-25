@@ -489,6 +489,29 @@ function ControlRow({
 
   if (control.type === 'range') {
     const [min, max] = (control.options as number[]) || [0, 255];
+    const isSmallRange = (max - min) <= 10;
+
+    if (isSmallRange) {
+      // 小范围: 显示带刻度按钮
+      const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+      return (
+        <div style={rowStyle}>
+          <span style={S.label}>{labelText}</span>
+          <div style={{ display: 'flex', gap: 4, flex: 1, justifyContent: 'flex-end' }}>
+            {ticks.map(t => (
+              <button key={t} onClick={() => handleChange(t)} style={{
+                width: 32, height: 28, borderRadius: 6, border: 'none',
+                background: t === value ? '#00d2ff' : '#1e1e3a',
+                color: t === value ? '#0d0d1a' : '#a0a0b8',
+                fontSize: 13, fontWeight: t === value ? 700 : 400,
+                cursor: 'pointer', transition: 'all 0.15s',
+              }}>{t}</button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div style={rowStyle}>
         <span style={S.label}>{labelText}</span>
