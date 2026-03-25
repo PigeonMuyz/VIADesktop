@@ -6,6 +6,7 @@ import KeyboardLayout from './components/KeyboardLayout/KeyboardLayout';
 import KeyPicker from './components/KeyPicker/KeyPicker';
 import DevicePanel from './components/DevicePanel/DevicePanel';
 import LightingPanel from './components/LightingPanel/LightingPanel';
+import MacroPanel from './components/MacroPanel/MacroPanel';
 import PresetMatcher from './components/PresetMatcher/PresetMatcher';
 import { isWebHIDSupported, exportDeviceData, isMockMode } from './lib/hid-device';
 
@@ -274,15 +275,7 @@ export default function App() {
         )}
 
         {activeTab === 'macros' && (
-          <div style={{
-            flex: 1, display: 'flex', alignItems: 'center',
-            justifyContent: 'center', flexDirection: 'column',
-            gap: 12, color: 'var(--text-muted)'
-          }}>
-            <span style={{ fontSize: 48 }}>🚧</span>
-            <span style={{ fontSize: '1.15rem' }}>宏定义功能开发中</span>
-            <span style={{ fontSize: '0.85rem' }}>即将支持录制和编辑按键宏</span>
-          </div>
+          hasKeyboard ? <MacroPanel /> : <DevicePanel />
         )}
 
         {activeTab === 'settings' && (

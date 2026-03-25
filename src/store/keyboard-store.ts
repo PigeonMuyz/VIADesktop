@@ -118,16 +118,16 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   keymapSource: 'none',
   selectedKey: null,
   isDirty: false,
-  autoWrite: true,
+  autoWrite: localStorage.getItem('via-auto-write') !== 'false',
   isWriting: false,
-  keyDetectionEnabled: false,
+  keyDetectionEnabled: localStorage.getItem('via-key-detection') === 'true',
   uiScale: parseFloat(localStorage.getItem('via-ui-scale') || '1'),
   presetMatches: [],
   similarPresets: [],
 
   setActiveTab: (tab) => set({ activeTab: tab }),
-  setAutoWrite: (v) => set({ autoWrite: v }),
-  setKeyDetection: (v) => set({ keyDetectionEnabled: v }),
+  setAutoWrite: (v) => { localStorage.setItem('via-auto-write', String(v)); set({ autoWrite: v }); },
+  setKeyDetection: (v) => { localStorage.setItem('via-key-detection', String(v)); set({ keyDetectionEnabled: v }); },
   setUiScale: (v) => {
     document.documentElement.style.setProperty('--ui-scale', String(v));
     localStorage.setItem('via-ui-scale', String(v));

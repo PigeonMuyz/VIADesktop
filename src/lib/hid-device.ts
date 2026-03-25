@@ -281,6 +281,110 @@ export async function getFullKeymap(
   }
 }
 
+// --- VIA 宏协议 API ---
+
+// 宏动作类型
+export const MacroActionType = {
+  End: 0x00,       // 宏结束标记
+  Tap: 0x01,       // 按下并释放一个键
+  Down: 0x02,      // 按下一个键
+  Up: 0x03,        // 释放一个键
+  Wait: 0x04,      // 延迟 (毫秒)
+} as const;
+
+export interface MacroAction {
+  type: 'tap' | 'down' | 'up' | 'wait' | 'text';
+  keycode?: number;   // tap/down/up
+  delay?: number;     // wait (ms)
+  text?: string;      // text (自动展开为 tap 序列)
+}
+
+export async function getMacroCount(): Promise<number> {
+  const response = await sendCommand([ViaCommand.DynamicKeymapMacroGetCount]);
+  return response[1];
+}
+
+export async function getMacroBufferSize(): Promise<number> {
+  const response = await sendCommand([ViaCommand.DynamicKeymapMacroGetBufferSize]);
+  return (response[1] << 8) | response[2];
+}
+
+export async function getMacroBuffer(offset: number, size: number): Promise<number[]> {
+  const response = await sendCommand([
+    ViaCommand.DynamicKeymapMacroGetBuffer,
+    (offset >> 8) & 0xFF, offset & 0xFF, size,
+  ]);
+  return Array.from(response.slice(4, 4 + size));
+}
+
+export async function setMacroBuffer(offset: number, data: number[]): Promise<void> {
+  await sendCommand([
+    ViaCommand.DynamicKeymapMacroSetBuffer,
+    (offset >> 8) & 0xFF, offset & 0xFF, data.length,
+    ...data,
+  ]);
+}
+
+export async function resetMacros(): Promise<void> {
+  await sendCommand([ViaCommand.DynamicKeymapMacroReset]);
+}
+
+// 读取全部宏 buffer
+export async function readFullMacroBuffer(): Promise<number[]> {
+  const bufferSize = await getMacroBufferSize();
+  const buffer: number[] = [];
+  const chunkSize = 28;
+  for (let offset = 0; offset < bufferSize; offset += chunkSize) {
+    const size = Math.min(chunkSize, bufferSize - offset);
+    const chunk = await getMacroBuffer(offset, size);
+    buffer.push(...chunk);
+  }
+  return buffer;
+}
+
+// 写入全部宏 buffer
+export async function writeFullMacroBuffer(buffer: number[]): Promise<void> {
+  const chunkSize = 28;
+  for (let offset = 0; offset < buffer.length; offset += chunkSize) {
+    const chunk = buffer.slice(offset, offset + chunkSize);
+    await setMacroBuffer(offset, chunk);
+  }
+}
+
+// 将 buffer 解析为多个宏字符串
+// VIA V2 宏格式: 每个宏是 null-terminated ASCII 字符串
+// 特殊序列: SS_TAP(X) SS_DOWN(X) SS_UP(X) SS_DELAY(ms)
+export function parseMacroBuffer(buffer: number[], macroCount: number): string[] {
+  const macros: string[] = [];
+  let idx = 0;
+  for (let i = 0; i < macroCount; i++) {
+    let macro = '';
+    while (idx < buffer.length && buffer[idx] !== 0x00) {
+      macro += String.fromCharCode(buffer[idx]);
+      idx++;
+    }
+    macros.push(macro);
+    idx++; // skip null terminator
+  }
+  return macros;
+}
+
+// 将宏字符串列表编码为 buffer
+export function encodeMacroBuffer(macros: string[], bufferSize: number): number[] {
+  const buffer: number[] = [];
+  for (const macro of macros) {
+    for (let i = 0; i < macro.length; i++) {
+      buffer.push(macro.charCodeAt(i));
+    }
+    buffer.push(0x00); // null terminator
+  }
+  // 填充剩余空间
+  while (buffer.length < bufferSize) {
+    buffer.push(0x00);
+  }
+  return buffer.slice(0, bufferSize);
+}
+
 // 获取自定义值 (用于灯效等菜单控制)
 export async function getCustomValue(channel: number, id: number): Promise<number[]> {
   const response = await sendCommand([
