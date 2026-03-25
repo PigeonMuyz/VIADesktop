@@ -822,12 +822,13 @@ body {
 }
 
 .lighting-card-title {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 700;
   margin-bottom: 16px;
-  color: var(--text-primary);
+  color: #e8e8f0;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border-color);
+  letter-spacing: 0.02em;
 }
 
 .lighting-control {
@@ -845,10 +846,10 @@ body {
 
 .lighting-control-label {
   font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--text-secondary);
+  font-weight: 600;
+  color: #c0c0d0;
   white-space: nowrap;
-  min-width: 70px;
+  min-width: 80px;
 }
 
 .lighting-control input[type="range"] {

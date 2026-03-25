@@ -137,16 +137,42 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     setTimeout(() => set({ toastMessage: null }), 3000);
   },
 
-  // 初始化: 加载预设库
+  // 初始化: 加载预设库 + 恢复已连接设备
   initApp: async () => {
     set({ isLoading: true });
     try {
       await loadPresetsFromDirectory();
-      // 检查已授权的设备
+      // 检查已授权的设备，自动恢复连接
       if (isWebHIDSupported()) {
         const devices = await getConnectedDevices();
         if (devices.length > 0) {
-          set({ device: devices[0] });
+          const deviceInfo = devices[0];
+          set({ device: deviceInfo });
+
+          // 自动匹配预设
+          const matches = findBestPresetMatch(
+            deviceInfo.vendorId,
+            deviceInfo.productId,
+            deviceInfo.productName
+          );
+          set({ presetMatches: matches });
+
+          if (matches.length > 0 && matches[0].score >= 100) {
+            get().loadDefinition(matches[0].definition);
+          }
+
+          // 读取 keymap
+          try {
+            const layerCount = await getLayerCount();
+            const def = get().definition;
+            if (def) {
+              disableMockMode();
+              const km = await getFullKeymap(layerCount, def.matrix.rows, def.matrix.cols);
+              set({ layers: layerCount, keymap: km });
+            }
+          } catch (e) {
+            console.warn('恢复 keymap 失败:', e);
+          }
         }
       }
     } catch (err) {
