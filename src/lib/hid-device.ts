@@ -104,6 +104,31 @@ export async function getConnectedDevices(): Promise<DeviceInfo[]> {
   }
 }
 
+// 重新连接已授权的设备 (页面刷新后恢复)
+export async function reconnectDevice(vendorId: number, productId: number): Promise<boolean> {
+  if (!isWebHIDSupported()) return false;
+
+  try {
+    const devices = await navigator.hid.getDevices();
+    const device = devices.find(d =>
+      d.vendorId === vendorId &&
+      d.productId === productId &&
+      d.collections?.some(c => c.usagePage === VIA_USAGE_PAGE && c.usage === VIA_USAGE)
+    );
+
+    if (!device) return false;
+
+    if (!device.opened) {
+      await device.open();
+    }
+    currentDevice = device;
+    return true;
+  } catch (err) {
+    console.error('重新连接设备失败:', err);
+    return false;
+  }
+}
+
 // 断开设备
 export async function disconnectDevice(): Promise<void> {
   if (currentDevice?.opened) {

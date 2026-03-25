@@ -7,7 +7,7 @@ import { getKeycodeLabel, registerCustomKeycodes } from '../lib/keycode-map';
 import {
   enableMockMode, isMockMode, getMockKeymap, setMockKeycode, disableMockMode,
   requestDevice, disconnectDevice, getLayerCount, getFullKeymap,
-  setKeycode as hidSetKeycode, isWebHIDSupported, getConnectedDevices,
+  setKeycode as hidSetKeycode, isWebHIDSupported, getConnectedDevices, reconnectDevice,
 } from '../lib/hid-device';
 import { loadPresetsFromDirectory, findBestPresetMatch, findSimilarPresets } from '../lib/preset-matcher';
 
@@ -161,17 +161,25 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
             get().loadDefinition(matches[0].definition);
           }
 
-          // 读取 keymap
-          try {
-            const layerCount = await getLayerCount();
+          // 重新 open HID 设备连接
+          const reconnected = await reconnectDevice(deviceInfo.vendorId, deviceInfo.productId);
+          if (!reconnected) {
+            console.warn('设备已授权但无法重新连接 HID');
+          }
+
+          // 读取 keymap (仅在重连成功后)
+          if (reconnected) {
+            try {
+              const layerCount = await getLayerCount();
             const def = get().definition;
             if (def) {
               disableMockMode();
               const km = await getFullKeymap(layerCount, def.matrix.rows, def.matrix.cols);
               set({ layers: layerCount, keymap: km });
             }
-          } catch (e) {
-            console.warn('恢复 keymap 失败:', e);
+            } catch (e) {
+              console.warn('恢复 keymap 失败:', e);
+            }
           }
         }
       }

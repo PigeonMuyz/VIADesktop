@@ -824,11 +824,23 @@ body {
 .lighting-card-title {
   font-size: 1.05rem;
   font-weight: 700;
-  margin-bottom: 16px;
+  margin: 0 0 16px 0;
+  padding: 0 0 12px 0;
   color: #e8e8f0;
-  padding-bottom: 12px;
   border-bottom: 1px solid var(--border-color);
   letter-spacing: 0.02em;
+  line-height: 1.6;
+  overflow: visible;
+}
+
+.lighting-control-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #c0c0d0;
+  white-space: nowrap;
+  min-width: 80px;
+  line-height: 1.5;
+  overflow: visible;
 }
 
 .lighting-control {
@@ -844,13 +856,6 @@ body {
   border-bottom: none;
 }
 
-.lighting-control-label {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #c0c0d0;
-  white-space: nowrap;
-  min-width: 80px;
-}
 
 .lighting-control input[type="range"] {
   flex: 1;
