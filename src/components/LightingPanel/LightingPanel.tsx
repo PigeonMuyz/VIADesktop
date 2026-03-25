@@ -194,6 +194,8 @@ export default function LightingPanel() {
   const [values, setValues] = useState<LightingValues>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [themeName, setThemeName] = useState('');
+  const [showThemeInput, setShowThemeInput] = useState(false);
   const debounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const loadValues = useCallback(async () => {
@@ -364,11 +366,12 @@ export default function LightingPanel() {
   const setThemes = (t: typeof themes) => { setThemesState(t); localStorage.setItem(THEMES_KEY, JSON.stringify(t)); };
 
   const handleSaveTheme = () => {
-    const name = prompt('请输入主题名称：');
-    if (!name?.trim()) return;
+    if (!themeName.trim()) return;
     const id = Date.now().toString();
-    setThemes({ ...themes, [id]: { name: name.trim(), values: { ...values }, createdAt: new Date().toISOString() } });
-    showToast(`主题「${name.trim()}」已保存`);
+    setThemes({ ...themes, [id]: { name: themeName.trim(), values: { ...values }, createdAt: new Date().toISOString() } });
+    showToast(`主题「${themeName.trim()}」已保存`);
+    setThemeName('');
+    setShowThemeInput(false);
   };
 
   const handleLoadTheme = (id: string) => {
@@ -492,9 +495,30 @@ export default function LightingPanel() {
             }} title="删除主题">✕</button>
           </div>
         ))}
-        <button onClick={handleSaveTheme} style={{
-          ...S.btn, background: '#1a2a1a', color: '#6bff6b', borderColor: 'rgba(107,255,107,0.2)',
-        }}>+ 保存当前</button>
+        {showThemeInput ? (
+          <div style={{ display: 'flex', gap: 4 }}>
+            <input type="text" value={themeName}
+              onChange={e => setThemeName(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') handleSaveTheme(); if (e.key === 'Escape') { setShowThemeInput(false); setThemeName(''); } }}
+              placeholder="输入主题名称..."
+              autoFocus
+              style={{
+                padding: '4px 8px', background: '#1e1e3a', border: '1px solid rgba(107,255,107,0.3)',
+                color: '#e8e8f0', borderRadius: 6, fontSize: 12, width: 120, outline: 'none',
+              }} />
+            <button onClick={handleSaveTheme} style={{
+              ...S.btn, background: '#1a2a1a', color: '#6bff6b', borderColor: 'rgba(107,255,107,0.2)',
+              padding: '4px 8px',
+            }}>✓</button>
+            <button onClick={() => { setShowThemeInput(false); setThemeName(''); }} style={{
+              ...S.btn, padding: '4px 8px',
+            }}>✕</button>
+          </div>
+        ) : (
+          <button onClick={() => setShowThemeInput(true)} style={{
+            ...S.btn, background: '#1a2a1a', color: '#6bff6b', borderColor: 'rgba(107,255,107,0.2)',
+          }}>+ 保存当前</button>
+        )}
         {themeList.length > 0 && (
           <button onClick={handleExportThemes} style={S.btn} title="导出所有主题">📦 导出主题库</button>
         )}
