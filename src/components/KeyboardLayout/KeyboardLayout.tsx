@@ -1,6 +1,6 @@
 // 键盘布局渲染组件
 
-import { useMemo } from 'react';
+import { useMemo, useRef, useState, useEffect } from 'react';
 import type { ParsedKey } from '../../types/keyboard';
 import { useKeyboardStore } from '../../store/keyboard-store';
 import { getLayoutBounds } from '../../lib/kle-parser';
@@ -100,14 +100,15 @@ export default function KeyboardLayout() {
   const getKeyLabel = useKeyboardStore(s => s.getKeyLabel);
   const keymap = useKeyboardStore(s => s.keymap);
   const currentLayer = useKeyboardStore(s => s.currentLayer);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
 
   const bounds = useMemo(() => getLayoutBounds(parsedKeys), [parsedKeys]);
 
-  // 过滤掉布局选项中未选中的按键（默认使用选项 0）
   const visibleKeys = useMemo(() => {
     return parsedKeys.filter(key => {
       if (key.optionIndex !== undefined && key.optionChoice !== undefined) {
-        return key.optionChoice === 0; // 默认选项
+        return key.optionChoice === 0;
       }
       return true;
     });
@@ -116,15 +117,37 @@ export default function KeyboardLayout() {
   const layoutWidth = bounds.totalWidth * KEY_UNIT + KEY_GAP * 2;
   const layoutHeight = bounds.totalHeight * KEY_UNIT + KEY_GAP * 2;
 
-  const containerStyle = {
-    width: layoutWidth,
-    height: layoutHeight,
-    position: 'relative' as const,
-  };
+  // 自动缩放：根据容器大小计算 scale
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateScale = () => {
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      if (cw <= 0 || ch <= 0 || layoutWidth <= 0 || layoutHeight <= 0) return;
+      const sx = cw / layoutWidth;
+      const sy = ch / layoutHeight;
+      setScale(Math.min(sx, sy, 1.2)); // 最大 1.2x，不要太大
+    };
+
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [layoutWidth, layoutHeight]);
 
   return (
-    <div className="keyboard-container">
-      <div className="keyboard-layout" style={containerStyle}>
+    <div className="keyboard-container" ref={containerRef}>
+      <div
+        className="keyboard-layout"
+        style={{
+          width: layoutWidth,
+          height: layoutHeight,
+          transform: `scale(${scale})`,
+          transformOrigin: 'center center',
+        }}
+      >
         {visibleKeys.map((key) => {
           const label = getKeyLabel(key.row, key.col);
           const keycode = keymap[currentLayer]?.[key.row]?.[key.col] ?? 0;

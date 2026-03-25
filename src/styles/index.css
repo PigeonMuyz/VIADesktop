@@ -42,6 +42,9 @@
   --transition-fast: 0.15s ease;
   --transition-normal: 0.25s ease;
   --transition-slow: 0.4s ease;
+
+  /* UI 缩放 (用于 DPI 适配) */
+  --ui-scale: 1;
 }
 
 /* === 全局重置 === */
@@ -54,7 +57,7 @@
 }
 
 html {
-  font-size: 14px;
+  font-size: calc(15px * var(--ui-scale));
 }
 
 body {
@@ -281,8 +284,47 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 20px;
-  gap: 16px;
+  padding: 12px 16px;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* === Configure Page: 左右分栏布局 === */
+.configure-layout {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.configure-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.configure-sidebar {
+  width: 320px;
+  min-width: 280px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@media (max-width: 960px) {
+  .configure-layout {
+    flex-direction: column;
+  }
+  .configure-sidebar {
+    width: 100%;
+    min-width: 0;
+    max-height: 280px;
+  }
 }
 
 /* === Layer Selector === */
@@ -339,11 +381,13 @@ body {
   align-items: center;
   justify-content: center;
   min-height: 0;
+  overflow: hidden;
+  padding: 8px;
 }
 
 .keyboard-layout {
   position: relative;
-  transform-origin: center;
+  transform-origin: top left;
 }
 
 .key-cap {
@@ -357,7 +401,7 @@ body {
   cursor: pointer;
   transition: all var(--transition-fast);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--text-primary);
   text-align: center;
@@ -426,22 +470,25 @@ body {
   background: var(--bg-secondary);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
-  padding: 16px;
-  min-height: 180px;
-  max-height: 240px;
+  padding: 14px;
+  flex: 1;
   overflow-y: auto;
   animation: slideUp 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .keypicker-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .keypicker-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -455,7 +502,6 @@ body {
 .keypicker-categories {
   display: flex;
   gap: 4px;
-  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 
@@ -486,16 +532,19 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  flex: 1;
+  align-content: flex-start;
+  overflow-y: auto;
 }
 
 .keypicker-key {
-  min-width: 42px;
+  min-width: 44px;
   padding: 6px 8px;
   border: 1px solid var(--border-color);
   background: var(--bg-tertiary);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   border-radius: var(--radius-sm);

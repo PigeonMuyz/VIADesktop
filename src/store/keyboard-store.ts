@@ -80,6 +80,10 @@ interface KeyboardStore {
   setKeyDetection: (v: boolean) => void;
   handlePhysicalKeyPress: (eventCode: string) => void;
 
+  // UI 缩放
+  uiScale: number;
+  setUiScale: (v: number) => void;
+
   // 预设匹配
   presetMatches: PresetMatch[];
   similarPresets: PresetMatch[];
@@ -115,12 +119,18 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
   autoWrite: false,
   isWriting: false,
   keyDetectionEnabled: false,
+  uiScale: parseFloat(localStorage.getItem('via-ui-scale') || '1'),
   presetMatches: [],
   similarPresets: [],
 
   setActiveTab: (tab) => set({ activeTab: tab }),
   setAutoWrite: (v) => set({ autoWrite: v }),
   setKeyDetection: (v) => set({ keyDetectionEnabled: v }),
+  setUiScale: (v) => {
+    document.documentElement.style.setProperty('--ui-scale', String(v));
+    localStorage.setItem('via-ui-scale', String(v));
+    set({ uiScale: v });
+  },
   
   showToast: (msg) => {
     set({ toastMessage: msg });

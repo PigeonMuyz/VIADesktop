@@ -17,6 +17,16 @@ const TABS: { id: AppTab; label: string; icon: string }[] = [
   { id: 'settings', label: '设置', icon: '⚙️' },
 ];
 
+const UI_SCALE_OPTIONS = [
+  { value: 0.8, label: '80%' },
+  { value: 0.9, label: '90%' },
+  { value: 1.0, label: '100%' },
+  { value: 1.1, label: '110%' },
+  { value: 1.2, label: '120%' },
+  { value: 1.3, label: '130%' },
+  { value: 1.5, label: '150%' },
+];
+
 export default function App() {
   const activeTab = useKeyboardStore(s => s.activeTab);
   const setActiveTab = useKeyboardStore(s => s.setActiveTab);
@@ -38,15 +48,18 @@ export default function App() {
   const keyDetectionEnabled = useKeyboardStore(s => s.keyDetectionEnabled);
   const setKeyDetection = useKeyboardStore(s => s.setKeyDetection);
   const handlePhysicalKeyPress = useKeyboardStore(s => s.handlePhysicalKeyPress);
+  const uiScale = useKeyboardStore(s => s.uiScale);
+  const setUiScale = useKeyboardStore(s => s.setUiScale);
 
   useEffect(() => {
+    // 初始化时应用保存的 UI 缩放
+    document.documentElement.style.setProperty('--ui-scale', String(uiScale));
     initApp();
-  }, [initApp]);
+  }, [initApp, uiScale]);
 
   // 物理按键检测
   const onKeyDown = useCallback((e: KeyboardEvent) => {
     if (!keyDetectionEnabled) return;
-    // 阻止默认行为，防止输入框等被干扰
     e.preventDefault();
     e.stopPropagation();
     handlePhysicalKeyPress(e.code);
@@ -73,7 +86,6 @@ export default function App() {
 
   return (
     <div className="app">
-      {/* Toast */}
       {toastMessage && <div className="toast">{toastMessage}</div>}
 
       {/* Header */}
@@ -84,7 +96,6 @@ export default function App() {
         </div>
 
         <div className="header-device">
-          {/* 写入键盘按钮 */}
           {hasKeyboard && (
             <button
               className={`btn btn-sm ${isDirty ? 'btn-primary write-pulse' : ''}`}
@@ -96,14 +107,13 @@ export default function App() {
             </button>
           )}
 
-          {/* 按键检测开关 */}
           {hasKeyboard && activeTab === 'configure' && (
             <button
               className={`btn btn-sm ${keyDetectionEnabled ? 'btn-active' : ''}`}
               onClick={() => setKeyDetection(!keyDetectionEnabled)}
-              title={keyDetectionEnabled ? '点击关闭按键检测（当前: 按键盘上的键自动选中）' : '点击开启按键检测（在键盘上按键可自动选中对应按键）'}
+              title={keyDetectionEnabled ? '点击关闭按键检测' : '按键盘上的键自动选中对应按键'}
             >
-              {keyDetectionEnabled ? '🎯 检测中' : '🎯 按键检测'}
+              {keyDetectionEnabled ? '🎯 检测中' : '🎯 检测'}
             </button>
           )}
 
@@ -133,7 +143,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Navigation Tabs */}
+      {/* Navigation */}
       <nav className="nav-tabs">
         {TABS.map(tab => (
           <button
@@ -150,64 +160,95 @@ export default function App() {
       <main className="main-content">
         {activeTab === 'configure' && (
           hasKeyboard ? (
-            <>
-              {/* Layer Selector */}
-              <div className="layer-bar">
-                <span className="layer-bar-label">Layer</span>
-                {Array.from({ length: layers }, (_, i) => (
-                  <button
-                    key={i}
-                    className={`layer-btn ${currentLayer === i ? 'active' : ''}`}
-                    onClick={() => setCurrentLayer(i)}
-                  >
-                    {i}
-                  </button>
-                ))}
-
-                {/* 按键检测提示 */}
-                {keyDetectionEnabled && (
-                  <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <span className="dot" style={{ background: 'var(--accent)' }} /> 按键检测已开启 - 在键盘上按键可自动选中
-                  </span>
-                )}
+            <div className="configure-layout">
+              {/* 左侧：键盘布局 */}
+              <div className="configure-main">
+                <div className="layer-bar">
+                  <span className="layer-bar-label">Layer</span>
+                  {Array.from({ length: layers }, (_, i) => (
+                    <button
+                      key={i}
+                      className={`layer-btn ${currentLayer === i ? 'active' : ''}`}
+                      onClick={() => setCurrentLayer(i)}
+                    >
+                      {i}
+                    </button>
+                  ))}
+                  {keyDetectionEnabled && (
+                    <span style={{ marginLeft: 'auto', fontSize: '0.85rem', color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span className="dot" style={{ background: 'var(--accent-primary)' }} /> 按键检测中
+                    </span>
+                  )}
+                </div>
+                <KeyboardLayout />
               </div>
 
-              {/* Keyboard Visual */}
-              <KeyboardLayout />
-
-              {/* Key Picker */}
-              <KeyPicker />
-            </>
+              {/* 右侧：按键选择器 */}
+              <div className="configure-sidebar">
+                <KeyPicker />
+              </div>
+            </div>
           ) : (
             <DevicePanel />
           )
         )}
 
         {activeTab === 'lighting' && (
-          hasKeyboard ? (
-            <LightingPanel />
-          ) : (
-            <DevicePanel />
-          )
+          hasKeyboard ? <LightingPanel /> : <DevicePanel />
         )}
 
         {activeTab === 'macros' && (
-          <div style={{ 
-            flex: 1, display: 'flex', alignItems: 'center', 
+          <div style={{
+            flex: 1, display: 'flex', alignItems: 'center',
             justifyContent: 'center', flexDirection: 'column',
             gap: 12, color: 'var(--text-muted)'
           }}>
             <span style={{ fontSize: 48 }}>🚧</span>
-            <span style={{ fontSize: 16 }}>宏定义功能开发中</span>
-            <span style={{ fontSize: 12 }}>即将支持录制和编辑按键宏</span>
+            <span style={{ fontSize: '1.15rem' }}>宏定义功能开发中</span>
+            <span style={{ fontSize: '0.85rem' }}>即将支持录制和编辑按键宏</span>
           </div>
         )}
 
         {activeTab === 'presets' && <PresetMatcher />}
 
         {activeTab === 'settings' && (
-          <div style={{ padding: 24, maxWidth: 640 }}>
-            <h2 style={{ marginBottom: 20, fontSize: 18 }}>⚙️ 设置</h2>
+          <div style={{ padding: 24, maxWidth: 640, overflowY: 'auto' }}>
+            <h2 style={{ marginBottom: 20, fontSize: '1.3rem' }}>⚙️ 设置</h2>
+
+            {/* UI 缩放 */}
+            <div className="setting-group">
+              <h3 className="setting-title">界面缩放</h3>
+              <div className="setting-item">
+                <div>
+                  <div className="setting-label">UI 缩放比例</div>
+                  <div className="setting-desc">
+                    调整整体界面大小，适配不同分辨率和 DPI 缩放。
+                    <br />
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      💡 Windows 高 DPI 屏幕建议设为 120%-150%
+                    </span>
+                  </div>
+                </div>
+                <select
+                  value={uiScale}
+                  onChange={(e) => setUiScale(parseFloat(e.target.value))}
+                  style={{
+                    padding: '6px 12px',
+                    background: 'var(--bg-tertiary)',
+                    border: '1px solid var(--border-color)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.9rem',
+                    borderRadius: 'var(--radius-sm)',
+                    cursor: 'pointer',
+                    minWidth: 80,
+                  }}
+                >
+                  {UI_SCALE_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
             {/* 写入设置 */}
             <div className="setting-group">
@@ -239,11 +280,7 @@ export default function App() {
                 <div>
                   <div className="setting-label">物理按键选中</div>
                   <div className="setting-desc">
-                    在按键配置页面，直接在键盘上按下对应按键即可自动选中该键，方便快速定位和修改。
-                    <br />
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      💡 也可以在按键配置页面顶部的"🎯 按键检测"按钮快速切换
-                    </span>
+                    在按键配置页面，直接在键盘上按下对应按键即可自动选中该键。
                   </div>
                 </div>
                 <input
