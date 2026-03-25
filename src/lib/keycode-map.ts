@@ -55,34 +55,34 @@ const BASIC_KEYCODES: KeycodeInfo[] = [
   { code: 0x1C, name: 'KC_Y', label: 'Y', category: 'basic' },
   { code: 0x1D, name: 'KC_Z', label: 'Z', category: 'basic' },
   // 数字
-  { code: 0x1E, name: 'KC_1', label: '1', shortLabel: '!', category: 'basic' },
-  { code: 0x1F, name: 'KC_2', label: '2', shortLabel: '@', category: 'basic' },
-  { code: 0x20, name: 'KC_3', label: '3', shortLabel: '#', category: 'basic' },
-  { code: 0x21, name: 'KC_4', label: '4', shortLabel: '$', category: 'basic' },
-  { code: 0x22, name: 'KC_5', label: '5', shortLabel: '%', category: 'basic' },
-  { code: 0x23, name: 'KC_6', label: '6', shortLabel: '^', category: 'basic' },
-  { code: 0x24, name: 'KC_7', label: '7', shortLabel: '&', category: 'basic' },
-  { code: 0x25, name: 'KC_8', label: '8', shortLabel: '*', category: 'basic' },
-  { code: 0x26, name: 'KC_9', label: '9', shortLabel: '(', category: 'basic' },
-  { code: 0x27, name: 'KC_0', label: '0', shortLabel: ')', category: 'basic' },
+  { code: 0x1E, name: 'KC_1', label: '1', category: 'basic' },
+  { code: 0x1F, name: 'KC_2', label: '2', category: 'basic' },
+  { code: 0x20, name: 'KC_3', label: '3', category: 'basic' },
+  { code: 0x21, name: 'KC_4', label: '4', category: 'basic' },
+  { code: 0x22, name: 'KC_5', label: '5', category: 'basic' },
+  { code: 0x23, name: 'KC_6', label: '6', category: 'basic' },
+  { code: 0x24, name: 'KC_7', label: '7', category: 'basic' },
+  { code: 0x25, name: 'KC_8', label: '8', category: 'basic' },
+  { code: 0x26, name: 'KC_9', label: '9', category: 'basic' },
+  { code: 0x27, name: 'KC_0', label: '0', category: 'basic' },
   // 特殊符号
-  { code: 0x28, name: 'KC_ENT', label: 'Enter', shortLabel: '⏎', category: 'basic' },
+  { code: 0x28, name: 'KC_ENT', label: 'Enter', category: 'basic' },
   { code: 0x29, name: 'KC_ESC', label: 'Esc', category: 'basic' },
-  { code: 0x2A, name: 'KC_BSPC', label: 'Bksp', shortLabel: '⌫', category: 'basic' },
-  { code: 0x2B, name: 'KC_TAB', label: 'Tab', shortLabel: '⇥', category: 'basic' },
-  { code: 0x2C, name: 'KC_SPC', label: 'Space', shortLabel: '⎵', category: 'basic' },
-  { code: 0x2D, name: 'KC_MINS', label: '-', shortLabel: '_', category: 'basic' },
-  { code: 0x2E, name: 'KC_EQL', label: '=', shortLabel: '+', category: 'basic' },
-  { code: 0x2F, name: 'KC_LBRC', label: '[', shortLabel: '{', category: 'basic' },
-  { code: 0x30, name: 'KC_RBRC', label: ']', shortLabel: '}', category: 'basic' },
-  { code: 0x31, name: 'KC_BSLS', label: '\\', shortLabel: '|', category: 'basic' },
-  { code: 0x33, name: 'KC_SCLN', label: ';', shortLabel: ':', category: 'basic' },
-  { code: 0x34, name: 'KC_QUOT', label: "'", shortLabel: '"', category: 'basic' },
-  { code: 0x35, name: 'KC_GRV', label: '`', shortLabel: '~', category: 'basic' },
-  { code: 0x36, name: 'KC_COMM', label: ',', shortLabel: '<', category: 'basic' },
-  { code: 0x37, name: 'KC_DOT', label: '.', shortLabel: '>', category: 'basic' },
-  { code: 0x38, name: 'KC_SLSH', label: '/', shortLabel: '?', category: 'basic' },
-  { code: 0x39, name: 'KC_CAPS', label: 'Caps', shortLabel: '⇪', category: 'basic' },
+  { code: 0x2A, name: 'KC_BSPC', label: 'Bksp', category: 'basic' },
+  { code: 0x2B, name: 'KC_TAB', label: 'Tab', category: 'basic' },
+  { code: 0x2C, name: 'KC_SPC', label: 'Space', category: 'basic' },
+  { code: 0x2D, name: 'KC_MINS', label: '-', category: 'basic' },
+  { code: 0x2E, name: 'KC_EQL', label: '=', category: 'basic' },
+  { code: 0x2F, name: 'KC_LBRC', label: '[', category: 'basic' },
+  { code: 0x30, name: 'KC_RBRC', label: ']', category: 'basic' },
+  { code: 0x31, name: 'KC_BSLS', label: '\\', category: 'basic' },
+  { code: 0x33, name: 'KC_SCLN', label: ';', category: 'basic' },
+  { code: 0x34, name: 'KC_QUOT', label: "'", category: 'basic' },
+  { code: 0x35, name: 'KC_GRV', label: '`', category: 'basic' },
+  { code: 0x36, name: 'KC_COMM', label: ',', category: 'basic' },
+  { code: 0x37, name: 'KC_DOT', label: '.', category: 'basic' },
+  { code: 0x38, name: 'KC_SLSH', label: '/', category: 'basic' },
+  { code: 0x39, name: 'KC_CAPS', label: 'Caps Lock', category: 'basic' },
   // 方向键
   { code: 0x4F, name: 'KC_RGHT', label: '→', category: 'basic' },
   { code: 0x50, name: 'KC_LEFT', label: '←', category: 'basic' },
@@ -100,24 +100,32 @@ const BASIC_KEYCODES: KeycodeInfo[] = [
   { code: 0x4E, name: 'KC_PGDN', label: 'PgDn', category: 'basic' },
 ];
 
-// 功能键
-const FUNCTION_KEYCODES: KeycodeInfo[] = Array.from({ length: 24 }, (_, i) => ({
-  code: 0x3A + i,
-  name: `KC_F${i + 1}`,
-  label: `F${i + 1}`,
-  category: 'function' as const,
-}));
+// 功能键 (F1-F12: 0x3A-0x45, F13-F24: 0x68-0x73)
+const FUNCTION_KEYCODES: KeycodeInfo[] = [
+  ...Array.from({ length: 12 }, (_, i) => ({
+    code: 0x3A + i,
+    name: `KC_F${i + 1}`,
+    label: `F${i + 1}`,
+    category: 'function' as const,
+  })),
+  ...Array.from({ length: 12 }, (_, i) => ({
+    code: 0x68 + i,
+    name: `KC_F${i + 13}`,
+    label: `F${i + 13}`,
+    category: 'function' as const,
+  })),
+];
 
 // 修饰键
 const MODIFIER_KEYCODES: KeycodeInfo[] = [
-  { code: 0xE0, name: 'KC_LCTL', label: 'LCtrl', shortLabel: 'L⌃', category: 'modifier' },
-  { code: 0xE1, name: 'KC_LSFT', label: 'LShift', shortLabel: 'L⇧', category: 'modifier' },
-  { code: 0xE2, name: 'KC_LALT', label: 'LAlt', shortLabel: 'L⌥', category: 'modifier' },
-  { code: 0xE3, name: 'KC_LGUI', label: 'LWin', shortLabel: 'L⌘', category: 'modifier' },
-  { code: 0xE4, name: 'KC_RCTL', label: 'RCtrl', shortLabel: 'R⌃', category: 'modifier' },
-  { code: 0xE5, name: 'KC_RSFT', label: 'RShift', shortLabel: 'R⇧', category: 'modifier' },
-  { code: 0xE6, name: 'KC_RALT', label: 'RAlt', shortLabel: 'R⌥', category: 'modifier' },
-  { code: 0xE7, name: 'KC_RGUI', label: 'RWin', shortLabel: 'R⌘', category: 'modifier' },
+  { code: 0xE0, name: 'KC_LCTL', label: 'LCtrl', category: 'modifier' },
+  { code: 0xE1, name: 'KC_LSFT', label: 'LShift', category: 'modifier' },
+  { code: 0xE2, name: 'KC_LALT', label: 'LAlt', category: 'modifier' },
+  { code: 0xE3, name: 'KC_LGUI', label: 'LWin', category: 'modifier' },
+  { code: 0xE4, name: 'KC_RCTL', label: 'RCtrl', category: 'modifier' },
+  { code: 0xE5, name: 'KC_RSFT', label: 'RShift', category: 'modifier' },
+  { code: 0xE6, name: 'KC_RALT', label: 'RAlt', category: 'modifier' },
+  { code: 0xE7, name: 'KC_RGUI', label: 'RWin', category: 'modifier' },
 ];
 
 // 媒体键
@@ -191,7 +199,7 @@ export function getKeycodeByName(name: string): KeycodeInfo | undefined {
 
 export function getKeycodeLabel(code: number): string {
   const info = keycodeByCode.get(code);
-  if (info) return info.shortLabel || info.label;
+  if (info) return info.label;
   // 处理组合键 (modifier + keycode)
   if (code >= 0x0100 && code < 0x2000) {
     const mod = (code >> 8) & 0x1F;
