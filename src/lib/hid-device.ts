@@ -1,0 +1,313 @@
+// WebHID 设备通信层
+// 在浏览器环境使用 WebHID API，桌面端 (Tauri) 可替换为原生 HID 插件
+
+import type { DeviceInfo, KeyboardDefinition } from '../types/keyboard';
+
+// VIA Raw HID 接口标识
+const VIA_USAGE_PAGE = 0xFF60;
+const VIA_USAGE = 0x61;
+const VIA_REPORT_SIZE = 32;
+
+// VIA 协议命令
+export const ViaCommand = {
+  GetProtocolVersion: 0x01,
+  GetKeyboardValue: 0x02,
+  SetKeyboardValue: 0x03,
+  DynamicKeymapGetKeycode: 0x04,
+  DynamicKeymapSetKeycode: 0x05,
+  DynamicKeymapReset: 0x06,
+  CustomSetValue: 0x07,
+  CustomGetValue: 0x08,
+  CustomSave: 0x09,
+  EEPROMReset: 0x0A,
+  BootloaderJump: 0x0B,
+  DynamicKeymapMacroGetCount: 0x0C,
+  DynamicKeymapMacroGetBufferSize: 0x0D,
+  DynamicKeymapMacroGetBuffer: 0x0E,
+  DynamicKeymapMacroSetBuffer: 0x0F,
+  DynamicKeymapMacroReset: 0x10,
+  DynamicKeymapGetLayerCount: 0x11,
+  DynamicKeymapGetBuffer: 0x12,
+  DynamicKeymapSetBuffer: 0x13,
+  DynamicKeymapGetEncoder: 0x14,
+  DynamicKeymapSetEncoder: 0x15,
+} as const;
+
+export const KeyboardValue = {
+  Uptime: 0x01,
+  LayoutOptions: 0x02,
+  SwitchMatrixState: 0x03,
+  FirmwareVersion: 0x04,
+  DeviceIndication: 0x05,
+} as const;
+
+let currentDevice: HIDDevice | null = null;
+
+// 检查 WebHID 是否可用
+export function isWebHIDSupported(): boolean {
+  return 'hid' in navigator;
+}
+
+// 请求连接 HID 设备
+export async function requestDevice(): Promise<DeviceInfo | null> {
+  if (!isWebHIDSupported()) {
+    throw new Error('此浏览器不支持 WebHID。请使用 Chrome/Edge 或桌面版应用。');
+  }
+
+  try {
+    const devices = await navigator.hid.requestDevice({
+      filters: [{ usagePage: VIA_USAGE_PAGE, usage: VIA_USAGE }],
+    });
+
+    if (devices.length === 0) return null;
+
+    const device = devices[0];
+    if (!device.opened) {
+      await device.open();
+    }
+    currentDevice = device;
+
+    return {
+      id: `${device.vendorId}-${device.productId}`,
+      vendorId: device.vendorId,
+      productId: device.productId,
+      productName: device.productName || 'Unknown Keyboard',
+      connected: true,
+    };
+  } catch (err) {
+    console.error('HID 设备连接失败:', err);
+    throw err;
+  }
+}
+
+// 获取已授权的设备列表
+export async function getConnectedDevices(): Promise<DeviceInfo[]> {
+  if (!isWebHIDSupported()) return [];
+
+  try {
+    const devices = await navigator.hid.getDevices();
+    return devices
+      .filter(d => {
+        return d.collections?.some(
+          c => c.usagePage === VIA_USAGE_PAGE && c.usage === VIA_USAGE
+        );
+      })
+      .map(d => ({
+        id: `${d.vendorId}-${d.productId}`,
+        vendorId: d.vendorId,
+        productId: d.productId,
+        productName: d.productName || 'Unknown Keyboard',
+        connected: d.opened,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+// 断开设备
+export async function disconnectDevice(): Promise<void> {
+  if (currentDevice?.opened) {
+    await currentDevice.close();
+  }
+  currentDevice = null;
+}
+
+// 发送 VIA 命令并接收响应
+async function sendCommand(data: number[]): Promise<Uint8Array> {
+  if (!currentDevice?.opened) {
+    throw new Error('设备未连接');
+  }
+
+  const buffer = new Uint8Array(VIA_REPORT_SIZE);
+  for (let i = 0; i < Math.min(data.length, VIA_REPORT_SIZE); i++) {
+    buffer[i] = data[i];
+  }
+
+  await currentDevice.sendReport(0, buffer);
+
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      currentDevice?.removeEventListener('inputreport', handler);
+      reject(new Error('设备响应超时'));
+    }, 3000);
+
+    const handler = (event: HIDInputReportEvent) => {
+      clearTimeout(timeout);
+      currentDevice?.removeEventListener('inputreport', handler);
+      resolve(new Uint8Array(event.data.buffer));
+    };
+
+    currentDevice!.addEventListener('inputreport', handler);
+  });
+}
+
+// --- VIA 协议高层 API ---
+
+export async function getProtocolVersion(): Promise<number> {
+  const response = await sendCommand([ViaCommand.GetProtocolVersion]);
+  return (response[1] << 8) | response[2];
+}
+
+export async function getLayerCount(): Promise<number> {
+  const response = await sendCommand([ViaCommand.DynamicKeymapGetLayerCount]);
+  return response[1];
+}
+
+export async function getKeycode(layer: number, row: number, col: number): Promise<number> {
+  const response = await sendCommand([
+    ViaCommand.DynamicKeymapGetKeycode,
+    layer, row, col,
+  ]);
+  return (response[4] << 8) | response[5];
+}
+
+export async function setKeycode(layer: number, row: number, col: number, keycode: number): Promise<void> {
+  await sendCommand([
+    ViaCommand.DynamicKeymapSetKeycode,
+    layer, row, col,
+    (keycode >> 8) & 0xFF,
+    keycode & 0xFF,
+  ]);
+}
+
+export async function resetKeymap(): Promise<void> {
+  await sendCommand([ViaCommand.DynamicKeymapReset]);
+}
+
+// 批量获取整层 keymap
+export async function getFullKeymap(
+  layerCount: number,
+  rows: number,
+  cols: number
+): Promise<number[][][]> {
+  const keymap: number[][][] = [];
+  for (let layer = 0; layer < layerCount; layer++) {
+    const layerData: number[][] = [];
+    for (let row = 0; row < rows; row++) {
+      const rowData: number[] = [];
+      for (let col = 0; col < cols; col++) {
+        try {
+          const kc = await getKeycode(layer, row, col);
+          rowData.push(kc);
+        } catch {
+          rowData.push(0);
+        }
+      }
+      layerData.push(rowData);
+    }
+    keymap.push(layerData);
+  }
+  return keymap;
+}
+
+// 获取自定义值 (用于灯效等菜单控制)
+export async function getCustomValue(channel: number, id: number): Promise<number[]> {
+  const response = await sendCommand([
+    ViaCommand.CustomGetValue,
+    channel, id,
+  ]);
+  return Array.from(response.slice(3));
+}
+
+export async function setCustomValue(channel: number, id: number, ...values: number[]): Promise<void> {
+  await sendCommand([
+    ViaCommand.CustomSetValue,
+    channel, id,
+    ...values,
+  ]);
+}
+
+export async function saveCustomValue(): Promise<void> {
+  await sendCommand([ViaCommand.CustomSave]);
+}
+
+// 获取设备固件版本
+export async function getFirmwareVersion(): Promise<number> {
+  const response = await sendCommand([
+    ViaCommand.GetKeyboardValue,
+    KeyboardValue.FirmwareVersion,
+  ]);
+  return (response[2] << 24) | (response[3] << 16) | (response[4] << 8) | response[5];
+}
+
+// --- Mock 模式 (无实体设备时的模拟) ---
+
+let mockMode = false;
+let mockKeymap: number[][][] = [];
+
+export function enableMockMode(definition: KeyboardDefinition, layers = 4): void {
+  mockMode = true;
+  const { rows, cols } = definition.matrix;
+  mockKeymap = [];
+
+  // 按矩阵行分配 keycode，模拟标准 65% ANSI 键盘布局
+  // 行映射基于 Jeet65 的矩阵定义 (6 rows x 16 cols)
+  const rowKeycodes: Record<number, Record<number, number>> = {
+    // Row 0: Encoder row (通常只有少量按键)
+    0: { 0: 0x29 }, // Esc
+    // Row 1: 数字行 Esc 1 2 3 4 5 6 7 8 9 0 - = Bksp Del PgUp
+    1: {
+      1: 0x1E, 2: 0x1F, 3: 0x20, 4: 0x21, 5: 0x22,    // 1-5
+      6: 0x23, 7: 0x24, 8: 0x25, 9: 0x26, 10: 0x27,    // 6-0
+      11: 0x2D, 12: 0x2E, 13: 0x2A, 14: 0x4C, 15: 0x4B // - = Bksp Del PgUp
+    },
+    // Row 2: Tab Q W E R T Y U I O P [ ] \ PgDn
+    2: {
+      0: 0x2B,                                           // Tab
+      1: 0x14, 2: 0x1A, 3: 0x08, 4: 0x15, 5: 0x17,     // QWERT
+      6: 0x1C, 7: 0x18, 8: 0x0C, 9: 0x12, 10: 0x13,    // YUIOP
+      11: 0x2F, 12: 0x30, 13: 0x31, 14: 0x4E, 15: 0x4A  // [ ] \ PgDn Home
+    },
+    // Row 3: Caps A S D F G H J K L ; ' Enter
+    3: {
+      0: 0x39,                                           // Caps
+      1: 0x04, 2: 0x16, 3: 0x07, 4: 0x09, 5: 0x0A,     // ASDFG
+      6: 0x0B, 7: 0x0D, 8: 0x0E, 9: 0x0F, 10: 0x33,    // HJKL;
+      11: 0x34, 13: 0x28                                 // ' Enter
+    },
+    // Row 4: LShift Z X C V B N M , . / RShift Up
+    4: {
+      0: 0xE1,                                           // LShift
+      2: 0x1D, 3: 0x1B, 4: 0x06, 5: 0x19, 6: 0x05,     // ZXCVB
+      7: 0x11, 8: 0x10, 9: 0x36, 10: 0x37, 11: 0x38,   // NM,./
+      13: 0xE5, 14: 0x52                                 // RShift Up
+    },
+    // Row 5: LCtrl LWin LAlt Space RAlt Fn RCtrl Left Down Right
+    5: {
+      0: 0xE0, 1: 0xE3, 2: 0xE2,                        // LCtrl LWin LAlt
+      5: 0x2C,                                           // Space
+      9: 0xE6, 10: 0xE7,                                 // RAlt RGui
+      12: 0x5100, 13: 0x50, 14: 0x51, 15: 0x4F          // MO(0) Left Down Right
+    }
+  };
+
+  for (let layer = 0; layer < layers; layer++) {
+    const layerData: number[][] = [];
+    for (let r = 0; r < rows; r++) {
+      const rowData: number[] = [];
+      for (let c = 0; c < cols; c++) {
+        if (layer === 0) {
+          rowData.push(rowKeycodes[r]?.[c] ?? 0);
+        } else {
+          rowData.push(0x0001); // KC_TRNS for non-base layers
+        }
+      }
+      layerData.push(rowData);
+    }
+    mockKeymap.push(layerData);
+  }
+}
+
+export function isMockMode(): boolean {
+  return mockMode;
+}
+
+export function getMockKeymap(): number[][][] {
+  return mockKeymap;
+}
+
+export function setMockKeycode(layer: number, row: number, col: number, keycode: number): void {
+  if (mockKeymap[layer]?.[row]) {
+    mockKeymap[layer][row][col] = keycode;
+  }
+}
