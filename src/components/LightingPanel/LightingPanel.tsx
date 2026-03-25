@@ -106,7 +106,7 @@ const EFFECT_CN: Record<string, string> = {
 const ZONE_DESC: Record<string, string> = {
   'logo': '键盘背面或侧面的品牌 Logo 指示灯，通常为单颗或少量 LED',
   'rgb matrix': '键盘主体的按键背光（Per-Key RGB），每个键位下方都有独立 LED',
-  'encoder': '旋钮编码器周围的灯环/指示灯，用于旋钮装饰照明',
+  'encoder': '键盘底部的装饰灯（如 Jeet65 底部RGB灯带），用于桌面氛围照明',
 };
 
 // ---- 样式常量 ----
