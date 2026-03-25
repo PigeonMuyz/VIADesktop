@@ -1,4 +1,4 @@
-// 灯效控制面板 - 通过 VIA 协议读写设备灯效设置 (v2 纯内联样式)
+// 灯效控制面板 - VIA 协议读写 + 中文翻译 + 导入导出 (v3)
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useKeyboardStore } from '../../store/keyboard-store';
@@ -44,30 +44,108 @@ function hexToHid(hex: string): [number, number] {
   return [Math.round((h / 360) * 255), Math.round(s * 255)];
 }
 
+// ---- 灯效模式中文翻译 ----
+const EFFECT_CN: Record<string, string> = {
+  // 通用
+  'none': '关闭',
+  'wave': '波浪',
+  'fixed wave': '固定波浪',
+  'spectrum': '光谱循环',
+  'breathe': '呼吸',
+  'light': '常亮',
+  'shutdown': '关机灯',
+  // RGB 矩阵
+  'solid_color': '纯色',
+  'alphas_mods': '字母/修饰分区',
+  'gradient_up_down': '上下渐变',
+  'gradient_left_right': '左右渐变',
+  'breathing': '呼吸',
+  'band_sat': '色带-饱和度',
+  'band_val': '色带-亮度',
+  'band_pinwheel_sat': '风车色带-饱和度',
+  'band_pinwheel_val': '风车色带-亮度',
+  'band_spiral_sat': '螺旋色带-饱和度',
+  'band_spiral_val': '螺旋色带-亮度',
+  'cycle_all': '全键循环',
+  'cycle_left_right': '左右循环',
+  'cycle_up_down': '上下循环',
+  'cycle_out_in': '由外向内循环',
+  'cycle_out_in_dual': '双向由外向内',
+  'rainbow_moving_chevron': '彩虹箭头',
+  'cycle_pinwheel': '风车循环',
+  'cycle_spiral': '螺旋循环',
+  'dual_beacon': '双灯塔',
+  'rainbow_beacon': '彩虹灯塔',
+  'rainbow_pinwheels': '彩虹风车',
+  'flower_blooming': '花开绽放',
+  'raindrops': '雨滴',
+  'jellybean_raindrops': '彩色雨滴',
+  'hue_breathing': '色相呼吸',
+  'hue_pendulum': '色相钟摆',
+  'hue_wave': '色相波浪',
+  'pixel_flow': '像素流',
+  'digital_rain': '数字雨(黑客帝国)',
+  'solid_reactive': '触发-纯色',
+  'solid_reactive_wide': '触发-宽范围',
+  'solid_reactive_multiwide': '触发-多点宽范围',
+  'solid_reactive_cross': '触发-十字',
+  'solid_reactive_multicross': '触发-多十字',
+  'solid_reactive_nexus': '触发-光环',
+  'solid_reactive_multinexus': '触发-多光环',
+  'splash': '水波纹',
+  'multisplash': '多点水波纹',
+  'solid_splash': '纯色水波纹',
+  'solid_multisplash': '纯色多点水波纹',
+  'starlight': '星光闪烁',
+  'starlight_dual_hue': '双色星光',
+  'starlight_dual_sat': '双饱和度星光',
+  'riverflow': '河流',
+};
+
+// ---- 灯区说明 ----
+const ZONE_DESC: Record<string, string> = {
+  'logo': '键盘背面或侧面的品牌 Logo 指示灯，通常为单颗或少量 LED',
+  'rgb matrix': '键盘主体的按键背光（Per-Key RGB），每个键位下方都有独立 LED',
+  'encoder': '旋钮编码器周围的灯环/指示灯，用于旋钮装饰照明',
+};
+
 // ---- 样式常量 ----
 const S = {
   panel: {
-    display: 'flex', flexDirection: 'column' as const, gap: 0,
+    display: 'flex', flexDirection: 'column' as const,
     padding: '16px 24px', flex: 1, overflowY: 'auto' as const,
   },
   header: {
-    display: 'flex', justifyContent: 'flex-end', gap: 8,
-    marginBottom: 20,
+    display: 'flex', justifyContent: 'space-between' as const,
+    alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' as const, gap: 8,
+  },
+  headerLeft: {
+    display: 'flex', gap: 8, alignItems: 'center',
+  },
+  headerRight: {
+    display: 'flex', gap: 8, alignItems: 'center',
+  },
+  hint: {
+    fontSize: 12, color: '#6a6a80', lineHeight: '18px',
+    padding: '8px 12px', background: 'rgba(255,255,255,0.03)',
+    borderRadius: 6, marginBottom: 16,
   },
   grid: {
-    display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)',
-    gap: 20,
+    display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 20,
   },
   card: {
     background: '#141428', borderRadius: 12,
     border: '1px solid rgba(255,255,255,0.08)',
-    padding: 20, display: 'flex', flexDirection: 'column' as const,
+    padding: '20px 20px 12px', display: 'flex', flexDirection: 'column' as const,
   },
   cardTitle: {
     fontSize: 15, fontWeight: 700 as const, color: '#e8e8f0',
-    marginBottom: 16, paddingBottom: 12, lineHeight: '24px',
-    borderBottom: '1px solid rgba(255,255,255,0.08)',
-    overflow: 'visible' as const,
+    marginBottom: 4, lineHeight: '24px', overflow: 'visible' as const,
+  },
+  cardDesc: {
+    fontSize: 12, color: '#7b7b95', lineHeight: '18px',
+    marginBottom: 14, paddingBottom: 12,
+    borderBottom: '1px solid rgba(255,255,255,0.06)',
   },
   row: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between' as const,
@@ -87,24 +165,24 @@ const S = {
     fontSize: 12, color: '#7b7b95', fontFamily: 'monospace',
     minWidth: 36, textAlign: 'right' as const,
   },
-  slider: {
-    flex: 1, height: 4, cursor: 'pointer',
-    accentColor: '#00d2ff',
-  },
+  slider: { flex: 1, height: 4, cursor: 'pointer', accentColor: '#00d2ff' },
   select: {
-    padding: '4px 8px', background: '#1e1e3a',
+    padding: '5px 8px', background: '#1e1e3a',
     border: '1px solid rgba(255,255,255,0.1)',
     color: '#e8e8f0', borderRadius: 6, fontSize: 13,
-    cursor: 'pointer', minWidth: 140,
+    cursor: 'pointer', minWidth: 160,
   },
   colorPicker: {
     width: 36, height: 28, border: 'none', borderRadius: 4,
     cursor: 'pointer', background: 'transparent',
   },
-  off: {
-    color: '#6a6a80', fontSize: 13, padding: '12px 0',
+  off: { color: '#6a6a80', fontSize: 13, padding: '8px 0' },
+  btn: {
+    padding: '5px 12px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)',
+    background: '#1e1e3a', color: '#c0c0d0', fontSize: 12, cursor: 'pointer',
+    transition: 'all 0.15s',
   },
-};
+} as const;
 
 type LightingValues = Record<string, number>;
 
@@ -133,11 +211,9 @@ export default function LightingPanel() {
               if (control.type === 'range') {
                 const [min, max] = (control.options as number[]) || [0, 255];
                 vals[key] = Math.round((min + max) / 2);
-              } else if (control.type === 'dropdown') {
-                vals[key] = 1;
-              } else if (control.type === 'color') {
-                vals[key + '_h'] = 128;
-                vals[key + '_s'] = 200;
+              } else if (control.type === 'dropdown') vals[key] = 1;
+              else if (control.type === 'color') {
+                vals[key + '_h'] = 128; vals[key + '_s'] = 200;
               }
             } else {
               const response = await getCustomValue(channel, id);
@@ -168,9 +244,7 @@ export default function LightingPanel() {
     debounceRef.current[key] = setTimeout(async () => {
       try {
         if (!isMockMode()) await setCustomValue(channel, id, ...data);
-      } catch (err) {
-        console.warn('写入灯效值失败:', err);
-      }
+      } catch (err) { console.warn('写入灯效值失败:', err); }
     }, 100);
   }, []);
 
@@ -178,7 +252,7 @@ export default function LightingPanel() {
     setSaving(true);
     try {
       if (!isMockMode()) await saveCustomValue();
-      showToast('灯效设置已保存到键盘');
+      showToast('灯效设置已保存到键盘 EEPROM（断电不丢失）');
     } catch { showToast('保存失败'); }
     setSaving(false);
   }, [showToast]);
@@ -207,6 +281,80 @@ export default function LightingPanel() {
     } catch { return true; }
   }, [definition, values]);
 
+  // ---- 导出灯效配置 ----
+  const handleExport = useCallback(() => {
+    const config: Record<string, Record<string, number>> = {};
+    for (const menu of definition?.menus || []) {
+      for (const section of menu.content) {
+        const sectionData: Record<string, number> = {};
+        for (const control of section.content) {
+          const [nameId, channel, id] = control.content;
+          const key = `${channel}_${id}`;
+          if (control.type === 'color') {
+            sectionData[nameId + '_h'] = values[key + '_h'] ?? 0;
+            sectionData[nameId + '_s'] = values[key + '_s'] ?? 0;
+          } else {
+            sectionData[nameId] = values[key] ?? 0;
+          }
+        }
+        config[section.label] = sectionData;
+      }
+    }
+    const json = JSON.stringify(config, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lighting-config-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('灯效配置已导出');
+  }, [definition, values, showToast]);
+
+  // ---- 导入灯效配置 ----
+  const handleImport = useCallback(() => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const config = JSON.parse(text) as Record<string, Record<string, number>>;
+        const newValues = { ...values };
+        for (const menu of definition?.menus || []) {
+          for (const section of menu.content) {
+            const sectionData = config[section.label];
+            if (!sectionData) continue;
+            for (const control of section.content) {
+              const [nameId, channel, id] = control.content;
+              const key = `${channel}_${id}`;
+              if (control.type === 'color') {
+                const h = sectionData[nameId + '_h'];
+                const s = sectionData[nameId + '_s'];
+                if (h !== undefined) { newValues[key + '_h'] = h; }
+                if (s !== undefined) { newValues[key + '_s'] = s; }
+                if (h !== undefined || s !== undefined) {
+                  writeValue(channel, id, h ?? 0, s ?? 0);
+                }
+              } else {
+                const v = sectionData[nameId];
+                if (v !== undefined) {
+                  newValues[key] = v;
+                  writeValue(channel, id, v);
+                }
+              }
+            }
+          }
+        }
+        setValues(newValues);
+        showToast('灯效配置已导入并应用（预览中，需点击"保存到键盘"写入 EEPROM）');
+      } catch { showToast('导入失败：文件格式错误'); }
+    };
+    input.click();
+  }, [definition, values, writeValue, showToast]);
+
   if (!definition?.menus?.length) {
     return (
       <div style={{ padding: 40, color: '#6a6a80', textAlign: 'center', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12 }}>
@@ -227,13 +375,27 @@ export default function LightingPanel() {
 
   return (
     <div style={S.panel}>
+      {/* Header */}
       <div style={S.header}>
-        <button className="btn btn-sm" onClick={loadValues}>🔄 重新读取</button>
-        <button className="btn btn-sm btn-primary" onClick={handleSave} disabled={saving}>
-          {saving ? '⏳ 保存中...' : '💾 保存到键盘'}
-        </button>
+        <div style={S.headerLeft}>
+          <button style={S.btn} onClick={handleExport}>📤 导出配置</button>
+          <button style={S.btn} onClick={handleImport}>📥 导入配置</button>
+        </div>
+        <div style={S.headerRight}>
+          <button className="btn btn-sm" onClick={loadValues}>🔄 重新读取</button>
+          <button className="btn btn-sm btn-primary" onClick={handleSave} disabled={saving}>
+            {saving ? '⏳ 保存中...' : '💾 保存到键盘'}
+          </button>
+        </div>
       </div>
 
+      {/* 说明 */}
+      <div style={S.hint}>
+        💡 拖动滑块或切换模式会<strong>实时预览</strong>效果（写入 RAM），断电后恢复。
+        点击「保存到键盘」可写入 EEPROM，断电后保留设置。
+      </div>
+
+      {/* Cards Grid */}
       <div style={S.grid}>
         {definition.menus.map((menu, mi) =>
           menu.content.map((section, si) => (
@@ -266,6 +428,11 @@ const LABELS: Record<string, string> = {
   'Color': '颜色',
 };
 
+// ---- 翻译下拉选项 ----
+function translateOption(label: string): string {
+  return EFFECT_CN[label] || label;
+}
+
 // ---- 卡片组件 ----
 function CardView({
   section, values, updateValue, writeValue, evaluateShowIf,
@@ -277,33 +444,24 @@ function CardView({
   evaluateShowIf: (cond?: string) => boolean;
 }) {
   const title = TITLES[section.label] || `💡 ${section.label}`;
-  const controls = section.content.filter(c => evaluateShowIf(c.showIf));
+  const desc = ZONE_DESC[section.label] || '';
 
   return (
     <div style={S.card}>
       <div style={S.cardTitle}>{title}</div>
-      {controls.length === 0 ? (
-        <div style={S.off}>灯效已关闭，仅显示模式选择</div>
-      ) : null}
-      {/* 始终渲染 Effect dropdown（不受 showIf 限制） */}
+      {desc && <div style={S.cardDesc}>{desc}</div>}
       {section.content.map((ctrl, i) => {
-        // showIf 控制的非 dropdown 控件
         if (ctrl.showIf && !evaluateShowIf(ctrl.showIf)) return null;
-
-        const isLast = i === section.content.length - 1 ||
-          section.content.slice(i + 1).every(c => c.showIf && !evaluateShowIf(c.showIf));
-
+        const remaining = section.content.slice(i + 1);
+        const isLast = remaining.every(c => c.showIf && !evaluateShowIf(c.showIf));
         return (
-          <ControlRow
-            key={i}
-            control={ctrl}
-            values={values}
-            updateValue={updateValue}
-            writeValue={writeValue}
-            isLast={isLast}
-          />
+          <ControlRow key={i} control={ctrl} values={values}
+            updateValue={updateValue} writeValue={writeValue} isLast={isLast} />
         );
       })}
+      {section.content.every(c => c.showIf && !evaluateShowIf(c.showIf)) && (
+        <div style={S.off}>灯效已关闭</div>
+      )}
     </div>
   );
 }
@@ -322,13 +480,12 @@ function ControlRow({
   const key = `${channel}_${id}`;
   const value = values[key] ?? 0;
   const labelText = LABELS[control.label] || control.label;
+  const rowStyle = isLast ? S.rowLast : S.row;
 
   const handleChange = (v: number) => {
     updateValue(key, v);
     writeValue(channel, id, v);
   };
-
-  const rowStyle = isLast ? S.rowLast : S.row;
 
   if (control.type === 'range') {
     const [min, max] = (control.options as number[]) || [0, 255];
@@ -350,7 +507,9 @@ function ControlRow({
         <select value={value} style={S.select}
           onChange={e => handleChange(parseInt(e.target.value))}>
           {options.map(([label, val]) => (
-            <option key={val} value={val}>{label}</option>
+            <option key={val} value={val}>
+              {translateOption(label)}{label !== translateOption(label) ? ` (${label})` : ''}
+            </option>
           ))}
         </select>
       </div>
