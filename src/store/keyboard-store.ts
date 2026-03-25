@@ -98,6 +98,7 @@ interface KeyboardStore {
   setCurrentLayer: (layer: number) => void;
   selectKey: (key: ParsedKey | null) => void;
   assignKeycode: (keycode: number) => Promise<void>;
+  restoreKeymap: (keymap: number[][][]) => void;
   startMockMode: () => void;
   getKeyLabel: (row: number, col: number) => string;
 }
@@ -372,6 +373,11 @@ export const useKeyboardStore = create<KeyboardStore>((set, get) => ({
     if (matched) {
       set({ selectedKey: matched });
     }
+  },
+
+  restoreKeymap: (km) => {
+    set({ keymap: km, isDirty: true });
+    get().showToast('按键配置已从备份恢复（需点击"写入键盘"保存到设备）');
   },
 
   startMockMode: () => {

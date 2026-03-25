@@ -251,11 +251,48 @@ export default function App() {
                       {i}
                     </button>
                   ))}
-                  {keyDetectionEnabled && (
-                    <span style={{ marginLeft: 'auto', fontSize: '0.85rem', color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <span className="dot" style={{ background: 'var(--accent-primary)' }} /> 按键检测中
-                    </span>
-                  )}
+
+                  <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {keyDetectionEnabled && (
+                      <span style={{ fontSize: '0.85rem', color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <span className="dot" style={{ background: 'var(--accent-primary)' }} /> 按键检测中
+                      </span>
+                    )}
+                    <button className="btn btn-sm" style={{ padding: '2px 8px', fontSize: 11 }}
+                      onClick={() => {
+                        const { keymap: km } = useKeyboardStore.getState();
+                        const data = { layers, keymap: km, definition: definition?.name, exportedAt: new Date().toISOString() };
+                        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `keymap-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                      title="导出当前全部层的按键配置">📤 备份
+                    </button>
+                    <button className="btn btn-sm" style={{ padding: '2px 8px', fontSize: 11 }}
+                      onClick={() => {
+                        const input = document.createElement('input');
+                        input.type = 'file';
+                        input.accept = '.json';
+                        input.onchange = async (e) => {
+                          const file = (e.target as HTMLInputElement).files?.[0];
+                          if (!file) return;
+                          try {
+                            const text = await file.text();
+                            const data = JSON.parse(text);
+                            if (data.keymap && Array.isArray(data.keymap)) {
+                              useKeyboardStore.getState().restoreKeymap(data.keymap);
+                            }
+                          } catch { useKeyboardStore.getState().showToast('导入失败：文件格式错误'); }
+                        };
+                        input.click();
+                      }}
+                      title="从备份文件恢复按键配置">📥 恢复
+                    </button>
+                  </div>
                 </div>
                 <KeyboardLayout />
               </div>
